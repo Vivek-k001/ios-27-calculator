@@ -169,8 +169,9 @@ class _CalculatorHomeState extends State<CalculatorHome> {
             top: false,
             child: LayoutBuilder(
               builder: (ctx, cst) {
-                final minDisplayH = isSci ? 76.0 : 120.0;
-                final maxPadH = math.max(120.0, cst.maxHeight - minDisplayH);
+                final minDisplayH =
+                    math.min(isSci ? 76.0 : 120.0, cst.maxHeight * 0.35);
+                final maxPadH = math.max(1.0, cst.maxHeight - minDisplayH);
                 return Column(
                   children: [
                     Expanded(
@@ -345,29 +346,32 @@ class _CalculatorHomeState extends State<CalculatorHome> {
         Align(
           alignment: Alignment.bottomRight,
           child: GestureDetector(
-              onLongPress: () {
-                Clipboard.setData(ClipboardData(text: rawMain));
-                HapticFeedback.mediumImpact();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    behavior: SnackBarBehavior.floating,
-                    duration: const Duration(milliseconds: 1100),
-                    backgroundColor: theme.glassMenuBg,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    content: Text(
-                      'Copied $formattedMain',
-                      textAlign: TextAlign.center,
-                      style: sfPro(
-                        size: 14,
-                        weight: FontWeight.w500,
-                        color: theme.textPrimary,
-                      ),
+            onLongPress: () {
+              Clipboard.setData(ClipboardData(text: rawMain));
+              HapticFeedback.mediumImpact();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  behavior: SnackBarBehavior.floating,
+                  duration: const Duration(milliseconds: 1100),
+                  backgroundColor: theme.glassMenuBg,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  content: Text(
+                    'Copied $formattedMain',
+                    textAlign: TextAlign.center,
+                    style: sfPro(
+                      size: 14,
+                      weight: FontWeight.w500,
+                      color: theme.textPrimary,
                     ),
                   ),
-                );
-              },
+                ),
+              );
+            },
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.bottomRight,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -375,40 +379,33 @@ class _CalculatorHomeState extends State<CalculatorHome> {
                   if (secondaryText.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 2),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          secondaryText,
-                          maxLines: 1,
-                          textAlign: TextAlign.right,
-                          style: sfPro(
-                            size: subFontSize,
-                            weight: FontWeight.w500,
-                            color: theme.textSecondary,
-                          ),
+                      child: Text(
+                        secondaryText,
+                        maxLines: 1,
+                        textAlign: TextAlign.right,
+                        style: sfPro(
+                          size: subFontSize,
+                          weight: FontWeight.w500,
+                          color: theme.textSecondary,
                         ),
                       ),
                     ),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      formattedMain,
-                      maxLines: 1,
-                      textAlign: TextAlign.right,
-                      style: sfPro(
-                        size: mainFontSize,
-                        weight: FontWeight.w700,
-                        color: theme.textPrimary,
-                        height: 1.05,
-                      ),
+                  Text(
+                    formattedMain,
+                    maxLines: 1,
+                    textAlign: TextAlign.right,
+                    style: sfPro(
+                      size: mainFontSize,
+                      weight: FontWeight.w700,
+                      color: theme.textPrimary,
+                      height: 1.05,
                     ),
                   ),
                 ],
               ),
             ),
           ),
+        ),
       ],
     );
 

@@ -346,5 +346,100 @@ void main() {
       expect(find.text('778'), findsNothing);
       expect(find.text('77'), findsOneWidget);
     });
+
+    testWidgets('Rotation and landscape layouts work with zero overflows or stuck pointers',
+        (tester) async {
+      tester.view.devicePixelRatio = 2.5;
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.padding = const FakeViewPadding(top: 85, bottom: 60);
+      addTearDown(tester.view.reset);
+
+      final errors = <String>[];
+      final prevOnError = FlutterError.onError;
+      FlutterError.onError = (details) {
+        errors.add(details.exceptionAsString());
+        prevOnError?.call(details);
+      };
+
+      try {
+        await tester.pumpWidget(const CalculatorApp());
+        await tester.pumpAndSettle();
+
+        // Intermediate & tight sizes during screen rotation must not overflow
+        for (final phys in [
+          const Size(1400, 1800),
+          const Size(2000, 1200),
+          const Size(2400, 1080),
+          const Size(1400, 650),
+        ]) {
+          tester.view.physicalSize = phys;
+          tester.view.padding = const FakeViewPadding(
+            top: 70,
+            left: 85,
+            right: 60,
+            bottom: 60,
+          );
+          await tester.pump();
+        }
+
+        // Native landscape viewport (Moto G64 logical 960x432) accepts button taps
+        tester.view.physicalSize = const Size(2400, 1080);
+        tester.view.padding = const FakeViewPadding(
+          top: 70,
+          left: 85,
+          right: 60,
+          bottom: 40,
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('7'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('8'));
+        await tester.pumpAndSettle();
+        expect(find.text('78'), findsOneWidget);
+
+        // Touch held across portrait rotation must not call setState after dispose
+        final hold = await tester.startGesture(tester.getCenter(find.text('9')));
+        await tester.pump(const Duration(milliseconds: 40));
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.padding = const FakeViewPadding(top: 85, bottom: 60);
+        await tester.pump();
+        await hold.up();
+        await tester.pumpAndSettle();
+
+        // Rotate back to landscape and verify Scientific, Convert, Settings, Maths Notes
+        tester.view.physicalSize = const Size(2400, 1080);
+        tester.view.padding = const FakeViewPadding(
+          top: 70,
+          left: 85,
+          right: 60,
+          bottom: 40,
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byType(ModeCalcIcon));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Scientific'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('5'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byType(ModeCalcIcon));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Convert'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byType(ModeCalcIcon));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Settings'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Maths Notes'));
+        await tester.pumpAndSettle();
+
+        expect(errors, isEmpty);
+      } finally {
+        FlutterError.onError = prevOnError;
+      }
+    });
   });
 }

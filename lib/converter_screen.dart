@@ -141,8 +141,40 @@ class _ConverterScreenState extends State<ConverterScreen> {
   Widget build(BuildContext context) {
     final theme = CalcTheme.of(context);
     final cats = _categories.keys.toList();
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+
+    if (isLandscape) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 5,
+            child: SingleChildScrollView(
+              child: _buildSelectorAndCard(theme, cats),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            flex: 5,
+            child: _buildKeypad(theme),
+          ),
+        ],
+      );
+    }
 
     return Column(
+      children: [
+        _buildSelectorAndCard(theme, cats),
+        const SizedBox(height: 14),
+        Expanded(child: _buildKeypad(theme)),
+      ],
+    );
+  }
+
+  Widget _buildSelectorAndCard(CalcThemeColors theme, List<String> cats) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
           height: 40,
@@ -243,95 +275,104 @@ class _ConverterScreenState extends State<ConverterScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 14),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (ctx, cst) {
-              const gap = 10.0;
-              const rows = [
-                ['7', '8', '9'],
-                ['4', '5', '6'],
-                ['1', '2', '3'],
-                ['C', '0', 'backspace'],
-              ];
-              final sz = math.min(
-                (cst.maxWidth - gap * 3) / 4,
-                (cst.maxHeight - gap * 3) / 4,
-              );
-              return Center(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Column(
+      ],
+    );
+  }
+
+  Widget _buildKeypad(CalcThemeColors theme) {
+    return LayoutBuilder(
+      builder: (ctx, cst) {
+        if (cst.maxWidth <= 0 || cst.maxHeight <= 0) {
+          return const SizedBox.shrink();
+        }
+        var gap = 10.0;
+        final minDim = math.min(cst.maxWidth, cst.maxHeight);
+        if (gap * 3 > minDim * 0.3) {
+          gap = (minDim * 0.3) / 3;
+        }
+        const rows = [
+          ['7', '8', '9'],
+          ['4', '5', '6'],
+          ['1', '2', '3'],
+          ['C', '0', 'backspace'],
+        ];
+        final sz = math.max(
+          1.0,
+          math.min(
+            (cst.maxWidth - gap * 3) / 4,
+            (cst.maxHeight - gap * 3) / 4,
+          ),
+        );
+        return Center(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (int r = 0; r < rows.length; r++) ...[
+                    Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        for (int r = 0; r < rows.length; r++) ...[
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (int c = 0; c < rows[r].length; c++) ...[
-                                _buildKey(rows[r][c], sz, theme),
-                                if (c < rows[r].length - 1)
-                                  const SizedBox(width: gap),
-                              ],
-                            ],
-                          ),
-                          if (r < rows.length - 1) const SizedBox(height: gap),
+                        for (int c = 0; c < rows[r].length; c++) ...[
+                          _buildKey(rows[r][c], sz, theme),
+                          if (c < rows[r].length - 1) SizedBox(width: gap),
                         ],
                       ],
                     ),
-                    const SizedBox(width: gap),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CalcButton(
-                          label: '.',
-                          bgColor: theme.darkBtn,
-                          textColor: theme.textPrimary,
-                          size: sz,
-                          hapticsEnabled: widget.hapticsEnabled,
-                          onTap: () => _onDigit('.'),
-                        ),
-                        const SizedBox(height: gap),
-                        CalcButton(
-                          label: '',
-                          customChild: ConvertArrowsIcon(
-                            size: sz * 0.36,
-                            color: Colors.white,
-                          ),
-                          bgColor: theme.orange,
-                          width: sz,
-                          height: sz * 2 + gap,
-                          hapticsEnabled: widget.hapticsEnabled,
-                          onTap: () {
-                            setState(() {
-                              final tmp = _fromUnit;
-                              _fromUnit = _toUnit;
-                              _toUnit = tmp;
-                              _convert();
-                            });
-                          },
-                        ),
-                        const SizedBox(height: gap),
-                        CalcButton(
-                          label: 'AC',
-                          bgColor: theme.darkBtn,
-                          textColor: theme.textPrimary,
-                          size: sz,
-                          fontSize: sz * 0.34,
-                          hapticsEnabled: widget.hapticsEnabled,
-                          onTap: () => _onDigit('C'),
-                        ),
-                      ],
-                    ),
+                    if (r < rows.length - 1) SizedBox(height: gap),
                   ],
-                ),
-              );
-            },
+                ],
+              ),
+              SizedBox(width: gap),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CalcButton(
+                    label: '.',
+                    bgColor: theme.darkBtn,
+                    textColor: theme.textPrimary,
+                    size: sz,
+                    hapticsEnabled: widget.hapticsEnabled,
+                    onTap: () => _onDigit('.'),
+                  ),
+                  SizedBox(height: gap),
+                  CalcButton(
+                    label: '',
+                    customChild: ConvertArrowsIcon(
+                      size: sz * 0.36,
+                      color: Colors.white,
+                    ),
+                    bgColor: theme.orange,
+                    width: sz,
+                    height: sz * 2 + gap,
+                    hapticsEnabled: widget.hapticsEnabled,
+                    onTap: () {
+                      setState(() {
+                        final tmp = _fromUnit;
+                        _fromUnit = _toUnit;
+                        _toUnit = tmp;
+                        _convert();
+                      });
+                    },
+                  ),
+                  SizedBox(height: gap),
+                  CalcButton(
+                    label: 'AC',
+                    bgColor: theme.darkBtn,
+                    textColor: theme.textPrimary,
+                    size: sz,
+                    fontSize: sz * 0.34,
+                    hapticsEnabled: widget.hapticsEnabled,
+                    onTap: () => _onDigit('C'),
+                  ),
+                ],
+              ),
+            ],
           ),
-        ),
-      ],
+        );
+      },
     );
   }
 

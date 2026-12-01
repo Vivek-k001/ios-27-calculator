@@ -60,6 +60,8 @@ class _MathsNotesScreenState extends State<MathsNotesScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = CalcTheme.of(context);
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
     const noteKeys = [
       ['7', '8', '9', '÷'],
       ['4', '5', '6', '×'],
@@ -68,102 +70,140 @@ class _MathsNotesScreenState extends State<MathsNotesScreen> {
       ['AC', '.', 'backspace', '='],
     ];
 
+    if (isLandscape) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 5,
+            child: _buildNotesCard(theme, fillHeight: true),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            flex: 5,
+            child: _buildKeypad(theme, noteKeys),
+          ),
+        ],
+      );
+    }
+
     return Column(
       children: [
-        LiquidGlassSurface(
-          borderRadius: 22,
-          color: theme.sciBtn,
-          blurSigma: 20,
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            constraints: const BoxConstraints(minHeight: 100, maxHeight: 180),
-            child: SingleChildScrollView(
-              reverse: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (_lines.isEmpty && _currentInput.isEmpty)
-                    Text(
-                      'Type an expression below...',
-                      textAlign: TextAlign.right,
-                      style: sfPro(size: 15, color: theme.textMuted),
-                    ),
-                  for (final line in _lines)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            line.expression,
-                            textAlign: TextAlign.right,
-                            style: sfPro(size: 15, color: theme.textSecondary),
-                          ),
-                          Text(
-                            '= ${line.result}',
-                            textAlign: TextAlign.right,
-                            style: sfPro(
-                              size: 20,
-                              weight: FontWeight.w700,
-                              color: theme.textPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  if (_currentInput.isNotEmpty) ...[
-                    Text(
-                      _currentInput,
-                      textAlign: TextAlign.right,
-                      style: sfPro(size: 18, color: theme.textPrimary),
-                    ),
-                    if (_quickResult.isNotEmpty)
+        _buildNotesCard(theme, fillHeight: false),
+        const SizedBox(height: 12),
+        Expanded(child: _buildKeypad(theme, noteKeys)),
+      ],
+    );
+  }
+
+  Widget _buildNotesCard(CalcThemeColors theme, {required bool fillHeight}) {
+    return LiquidGlassSurface(
+      borderRadius: 22,
+      color: theme.sciBtn,
+      blurSigma: 20,
+      child: Container(
+        width: double.infinity,
+        height: fillHeight ? double.infinity : null,
+        padding: const EdgeInsets.all(14),
+        constraints: fillHeight
+            ? null
+            : const BoxConstraints(minHeight: 100, maxHeight: 180),
+        child: SingleChildScrollView(
+          reverse: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_lines.isEmpty && _currentInput.isEmpty)
+                Text(
+                  'Type an expression below...',
+                  textAlign: TextAlign.right,
+                  style: sfPro(size: 15, color: theme.textMuted),
+                ),
+              for (final line in _lines)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
                       Text(
-                        _quickResult,
+                        line.expression,
                         textAlign: TextAlign.right,
-                        style: sfPro(size: 14, color: theme.orange),
+                        style: sfPro(size: 15, color: theme.textSecondary),
                       ),
-                  ],
-                ],
-              ),
-            ),
+                      Text(
+                        '= ${line.result}',
+                        textAlign: TextAlign.right,
+                        style: sfPro(
+                          size: 20,
+                          weight: FontWeight.w700,
+                          color: theme.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (_currentInput.isNotEmpty) ...[
+                Text(
+                  _currentInput,
+                  textAlign: TextAlign.right,
+                  style: sfPro(size: 18, color: theme.textPrimary),
+                ),
+                if (_quickResult.isNotEmpty)
+                  Text(
+                    _quickResult,
+                    textAlign: TextAlign.right,
+                    style: sfPro(size: 14, color: theme.orange),
+                  ),
+              ],
+            ],
           ),
         ),
-        const SizedBox(height: 12),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (ctx, cst) {
-              const gap = 8.0;
-              final btnW = (cst.maxWidth - gap * 3) / 4;
-              final btnH = math.min(
-                btnW * 0.78,
-                (cst.maxHeight - gap * 4) / 5,
-              );
-              return Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+      ),
+    );
+  }
+
+  Widget _buildKeypad(CalcThemeColors theme, List<List<String>> noteKeys) {
+    return LayoutBuilder(
+      builder: (ctx, cst) {
+        if (cst.maxWidth <= 0 || cst.maxHeight <= 0) {
+          return const SizedBox.shrink();
+        }
+        var gapX = 8.0;
+        var gapY = 8.0;
+        if (gapX * 3 > cst.maxWidth * 0.3) {
+          gapX = (cst.maxWidth * 0.3) / 3;
+        }
+        if (gapY * 4 > cst.maxHeight * 0.3) {
+          gapY = (cst.maxHeight * 0.3) / 4;
+        }
+        final btnW = math.max(1.0, (cst.maxWidth - gapX * 3) / 4);
+        final btnH = math.max(
+          1.0,
+          math.min(
+            btnW * 0.78,
+            (cst.maxHeight - gapY * 4) / 5,
+          ),
+        );
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (int r = 0; r < noteKeys.length; r++) ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    for (int r = 0; r < noteKeys.length; r++) ...[
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          for (int c = 0; c < noteKeys[r].length; c++) ...[
-                            _buildBtn(noteKeys[r][c], btnW, btnH, theme),
-                            if (c < noteKeys[r].length - 1)
-                              const SizedBox(width: gap),
-                          ],
-                        ],
-                      ),
-                      if (r < noteKeys.length - 1) const SizedBox(height: gap),
+                    for (int c = 0; c < noteKeys[r].length; c++) ...[
+                      _buildBtn(noteKeys[r][c], btnW, btnH, theme),
+                      if (c < noteKeys[r].length - 1) SizedBox(width: gapX),
                     ],
                   ],
                 ),
-              );
-            },
+                if (r < noteKeys.length - 1) SizedBox(height: gapY),
+              ],
+            ],
           ),
-        ),
-      ],
+        );
+      },
     );
   }
 

@@ -95,13 +95,18 @@ class _ModeMenuState extends State<ModeMenu>
         borderRadius: 28,
         color: theme.glassSheetBg,
         blurSigma: 30,
-        child: SizedBox(
-          width: menuW,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: menuW,
+            maxHeight: MediaQuery.sizeOf(context).height * 0.82,
+          ),
+          child: SizedBox(
+            width: menuW,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                 _ModeItem(
                   label: 'Basic',
                   iconWidget: BasicOperatorsIcon(
@@ -164,6 +169,7 @@ class _ModeMenuState extends State<ModeMenu>
                   onTap: () => widget.onSelected('Settings'),
                 ),
               ],
+              ),
             ),
           ),
         ),

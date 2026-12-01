@@ -33,63 +33,71 @@ class SettingsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = CalcTheme.of(context);
+    final maxH = MediaQuery.sizeOf(context).height * 0.88;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      child: LiquidGlassSurface(
-        borderRadius: 32,
-        color: theme.glassSheetBg,
-        blurSigma: 30,
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      'Settings',
-                      style: sfPro(
-                        size: 20,
-                        weight: FontWeight.w700,
-                        color: theme.textPrimary,
-                      ),
-                    ),
-                    const Spacer(),
-                    GestureDetector(
-                      onTap: () => Navigator.pop(context),
-                      behavior: HitTestBehavior.opaque,
-                      child: CustomPaint(
-                        foregroundPainter: GlassRimPainter(
-                          radius: 18,
-                          strokeWidth: theme.isLight ? 1.1 : 1.0,
-                          peakTopLeftAlpha: theme.isLight ? 0.96 : 0.56,
-                          peakBottomRightAlpha: theme.isLight ? 0.85 : 0.48,
-                          troughAlpha: theme.isLight ? 0.18 : 0.04,
-                          innerGlowAlpha: theme.isLight ? 0.22 : 0.16,
-                          outerHairlineAlpha: theme.isLight ? 0.11 : 0.0,
-                          isLight: theme.isLight,
-                        ),
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: theme.glassControl,
-                            shape: BoxShape.circle,
-                            boxShadow: glassDropShadow(isLight: theme.isLight),
-                          ),
-                          child: Icon(
-                            Icons.close_rounded,
-                            color: theme.textPrimary,
-                            size: 19,
-                          ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxH),
+        child: LiquidGlassSurface(
+          borderRadius: 32,
+          color: theme.glassSheetBg,
+          blurSigma: 30,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        'Settings',
+                        style: sfPro(
+                          size: 20,
+                          weight: FontWeight.w700,
+                          color: theme.textPrimary,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
+                      const Spacer(),
+                      GestureDetector(
+                        onTap: () => Navigator.pop(context),
+                        behavior: HitTestBehavior.opaque,
+                        child: CustomPaint(
+                          foregroundPainter: GlassRimPainter(
+                            radius: 18,
+                            strokeWidth: theme.isLight ? 1.1 : 1.0,
+                            peakTopLeftAlpha: theme.isLight ? 0.96 : 0.56,
+                            peakBottomRightAlpha: theme.isLight ? 0.85 : 0.48,
+                            troughAlpha: theme.isLight ? 0.18 : 0.04,
+                            innerGlowAlpha: theme.isLight ? 0.22 : 0.16,
+                            outerHairlineAlpha: theme.isLight ? 0.11 : 0.0,
+                            isLight: theme.isLight,
+                          ),
+                          child: Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: theme.glassControl,
+                              shape: BoxShape.circle,
+                              boxShadow: glassDropShadow(isLight: theme.isLight),
+                            ),
+                            child: Icon(
+                              Icons.close_rounded,
+                              color: theme.textPrimary,
+                              size: 19,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                 _SettingSwitchRow(
                   icon: isLightMode
                       ? Icons.light_mode_rounded
@@ -188,7 +196,12 @@ class SettingsSheet extends StatelessWidget {
                         }
                       : null,
                 ),
-              ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -98,6 +98,23 @@ class _CalcButtonState extends State<CalcButton>
   }
 
   @override
+  void deactivate() {
+    _clearGestureState();
+    super.deactivate();
+  }
+
+  @override
+  void didUpdateWidget(CalcButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final sizeChanged = widget.width != oldWidget.width ||
+        widget.height != oldWidget.height ||
+        widget.size != oldWidget.size;
+    if (sizeChanged && _activePointer != null) {
+      _releasePointer();
+    }
+  }
+
+  @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _inflateCtrl.dispose();
@@ -112,12 +129,44 @@ class _CalcButtonState extends State<CalcButton>
     }
   }
 
-  double get _w => widget.width ?? widget.size ?? 64.0;
-  double get _h => widget.height ?? widget.size ?? 64.0;
+  @override
+  void didChangeMetrics() {
+    if (_activePointer != null) {
+      _releasePointer();
+    }
+  }
+
+  void _clearGestureState() {
+    _activePointer = null;
+    _isPressed = false;
+    _outsideCancel = false;
+    _pullOffset = Offset.zero;
+    _pullRatio = 0.0;
+    _snapStartOffset = Offset.zero;
+    _snapStartRatio = 0.0;
+  }
+
+  double get _w => math.max(0.0, widget.width ?? widget.size ?? 64.0);
+  double get _h => math.max(0.0, widget.height ?? widget.size ?? 64.0);
   Offset get _center => Offset(_w / 2, _h / 2);
 
+  bool _isInsideCancelBounds(Offset pos) {
+    final minDim = math.min(_w, _h);
+    final slack = math.max(12.0, minDim * 0.22);
+    if (pos.dx < -slack ||
+        pos.dx > _w + slack ||
+        pos.dy < -slack ||
+        pos.dy > _h + slack) {
+      return false;
+    }
+    if ((_w - _h).abs() < 1.0) {
+      return (pos - _center).distance <= (_w * 0.5 + slack);
+    }
+    return true;
+  }
+
   void _onPointerDown(PointerDownEvent event) {
-    if (_activePointer != null) return;
+    if (!mounted || _activePointer != null) return;
     if (widget.hapticsEnabled) {
       HapticFeedback.lightImpact();
     }
@@ -137,13 +186,10 @@ class _CalcButtonState extends State<CalcButton>
   }
 
   void _onPointerMove(PointerMoveEvent event) {
-    if (event.pointer != _activePointer) return;
-    final centerDelta = event.localPosition - _center;
-    final dist = centerDelta.distance;
+    if (!mounted || event.pointer != _activePointer) return;
     final minDim = math.min(_w, _h);
-    final maxDim = math.max(_w, _h);
-    final cancelRadius = maxDim * 0.62;
-    final isOutside = dist > cancelRadius;
+    final maxDim = math.max(_w, _h).clamp(24.0, double.infinity);
+    final isOutside = !_isInsideCancelBounds(event.localPosition);
 
     if (isOutside && !_outsideCancel) {
       if (widget.hapticsEnabled) {
@@ -182,7 +228,7 @@ class _CalcButtonState extends State<CalcButton>
       }
 
       final effectiveDrag = dragDist - _dragDeadzone;
-      final maxShift = (minDim * 0.16).clamp(6.0, 12.0);
+      final maxShift = (minDim * 0.16).clamp(4.0, 12.0);
       final factor =
           (1.0 - math.exp(-effectiveDrag / (maxDim * 0.45))).clamp(0.0, 1.0);
       final unit = dragDelta / dragDist;
@@ -196,10 +242,8 @@ class _CalcButtonState extends State<CalcButton>
   }
 
   void _onPointerUp(PointerUpEvent event) {
-    if (event.pointer != _activePointer) return;
-    final delta = event.localPosition - _center;
-    final cancelRadius = math.max(_w, _h) * 0.62;
-    final shouldTap = !_outsideCancel && delta.distance <= cancelRadius;
+    if (!mounted || event.pointer != _activePointer) return;
+    final shouldTap = !_outsideCancel && _isInsideCancelBounds(event.localPosition);
 
     _releasePointer();
     if (shouldTap) {
@@ -208,11 +252,15 @@ class _CalcButtonState extends State<CalcButton>
   }
 
   void _onPointerCancel(PointerCancelEvent event) {
-    if (event.pointer != _activePointer) return;
+    if (!mounted || event.pointer != _activePointer) return;
     _releasePointer();
   }
 
   void _releasePointer() {
+    if (!mounted) {
+      _clearGestureState();
+      return;
+    }
     _snapStartOffset = _pullOffset;
     _snapStartRatio = _pullRatio;
     _snapStartAngle = _pullAngle;
@@ -332,47 +380,55 @@ class _CalcButtonState extends State<CalcButton>
             ),
           );
         },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 110),
+        child: SizedBox(
           width: w,
           height: h,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: isLight
-                  ? [
-                      Color.alphaBlend(
-                        Colors.white.withValues(alpha: isOp ? 0.22 : 0.82),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 110),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isLight
+                    ? [
+                        Color.alphaBlend(
+                          Colors.white.withValues(alpha: isOp ? 0.22 : 0.82),
+                          fillColor,
+                        ),
                         fillColor,
-                      ),
-                      fillColor,
-                      Color.alphaBlend(
-                        (isOp ? Colors.black : const Color(0xFF7E8BA3))
-                            .withValues(alpha: isOp ? 0.08 : 0.12),
+                        Color.alphaBlend(
+                          (isOp ? Colors.black : const Color(0xFF7E8BA3))
+                              .withValues(alpha: isOp ? 0.08 : 0.12),
+                          fillColor,
+                        ),
+                      ]
+                    : [
+                        Color.alphaBlend(
+                          Colors.white.withValues(alpha: isOp ? 0.06 : 0.035),
+                          fillColor,
+                        ),
                         fillColor,
-                      ),
-                    ]
-                  : [
-                      Color.alphaBlend(
-                        Colors.white.withValues(alpha: isOp ? 0.06 : 0.035),
-                        fillColor,
-                      ),
-                      fillColor,
-                      Color.alphaBlend(
-                        Colors.black.withValues(alpha: 0.06),
-                        fillColor,
-                      ),
-                    ],
+                        Color.alphaBlend(
+                          Colors.black.withValues(alpha: 0.06),
+                          fillColor,
+                        ),
+                      ],
+              ),
+              borderRadius: BorderRadius.circular(radius),
+              boxShadow: glassDropShadow(
+                isLight: isLight,
+                tintColor: isOp ? widget.bgColor : null,
+              ),
             ),
-            borderRadius: BorderRadius.circular(radius),
-            boxShadow: glassDropShadow(
-              isLight: isLight,
-              tintColor: isOp ? widget.bgColor : null,
+            alignment: Alignment.center,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: math.min(4.0, w * 0.08)),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _buildContent(h, contentColor),
+              ),
             ),
           ),
-          alignment: Alignment.center,
-          child: _buildContent(h, contentColor),
         ),
       ),
     );
@@ -496,6 +552,16 @@ class _TopIconButtonState extends State<TopIconButton>
   }
 
   @override
+  void deactivate() {
+    _activePointer = null;
+    _pressed = false;
+    _outsideCancel = false;
+    _pullOffset = Offset.zero;
+    _pullRatio = 0.0;
+    super.deactivate();
+  }
+
+  @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _inflateCtrl.dispose();
@@ -510,10 +576,17 @@ class _TopIconButtonState extends State<TopIconButton>
     }
   }
 
+  @override
+  void didChangeMetrics() {
+    if (_activePointer != null) {
+      _release();
+    }
+  }
+
   Offset get _center => Offset(widget.size / 2, widget.size / 2);
 
   void _onPointerDown(PointerDownEvent event) {
-    if (_activePointer != null) return;
+    if (!mounted || _activePointer != null) return;
     if (widget.hapticsEnabled) HapticFeedback.lightImpact();
     _snapCtrl.stop();
     _snapCtrl.value = 0.0;
@@ -530,7 +603,7 @@ class _TopIconButtonState extends State<TopIconButton>
   }
 
   void _onPointerMove(PointerMoveEvent event) {
-    if (event.pointer != _activePointer) return;
+    if (!mounted || event.pointer != _activePointer) return;
     final centerDelta = event.localPosition - _center;
     final dist = centerDelta.distance;
     final cancelRadius = widget.size * 0.68;
@@ -584,7 +657,7 @@ class _TopIconButtonState extends State<TopIconButton>
   }
 
   void _onPointerUp(PointerUpEvent event) {
-    if (event.pointer != _activePointer) return;
+    if (!mounted || event.pointer != _activePointer) return;
     final delta = event.localPosition - _center;
     final shouldTap = !_outsideCancel && delta.distance <= widget.size * 0.68;
     _release();
@@ -592,11 +665,19 @@ class _TopIconButtonState extends State<TopIconButton>
   }
 
   void _onPointerCancel(PointerCancelEvent event) {
-    if (event.pointer != _activePointer) return;
+    if (!mounted || event.pointer != _activePointer) return;
     _release();
   }
 
   void _release() {
+    if (!mounted) {
+      _activePointer = null;
+      _pressed = false;
+      _outsideCancel = false;
+      _pullOffset = Offset.zero;
+      _pullRatio = 0.0;
+      return;
+    }
     _snapStartOffset = _pullOffset;
     _snapStartRatio = _pullRatio;
     _snapStartAngle = _pullAngle;
@@ -684,44 +765,46 @@ class _TopIconButtonState extends State<TopIconButton>
             ),
           );
         },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 110),
+        child: SizedBox(
           width: widget.size,
           height: widget.size,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: isLight
-                  ? [
-                      Color.alphaBlend(
-                        Colors.white.withValues(alpha: 0.82),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 110),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isLight
+                    ? [
+                        Color.alphaBlend(
+                          Colors.white.withValues(alpha: 0.82),
+                          fillColor,
+                        ),
                         fillColor,
-                      ),
-                      fillColor,
-                      Color.alphaBlend(
-                        const Color(0xFF7E8BA3).withValues(alpha: 0.12),
+                        Color.alphaBlend(
+                          const Color(0xFF7E8BA3).withValues(alpha: 0.12),
+                          fillColor,
+                        ),
+                      ]
+                    : [
+                        Color.alphaBlend(
+                          Colors.white.withValues(alpha: 0.04),
+                          fillColor,
+                        ),
                         fillColor,
-                      ),
-                    ]
-                  : [
-                      Color.alphaBlend(
-                        Colors.white.withValues(alpha: 0.04),
-                        fillColor,
-                      ),
-                      fillColor,
-                    ],
-            ),
-            shape: BoxShape.circle,
-            boxShadow: glassDropShadow(isLight: isLight),
-          ),
-          alignment: Alignment.center,
-          child: widget.child ??
-              Icon(
-                widget.icon,
-                color: widget.iconColor ?? theme.textPrimary,
-                size: widget.size * 0.48,
+                      ],
               ),
+              shape: BoxShape.circle,
+              boxShadow: glassDropShadow(isLight: isLight),
+            ),
+            alignment: Alignment.center,
+            child: widget.child ??
+                Icon(
+                  widget.icon,
+                  color: widget.iconColor ?? theme.textPrimary,
+                  size: widget.size * 0.48,
+                ),
+          ),
         ),
       ),
     );
@@ -818,6 +901,17 @@ class _LiquidGlassToggleState extends State<LiquidGlassToggle>
   }
 
   @override
+  void deactivate() {
+    _activePointer = null;
+    _isDragging = false;
+    _hasMoved = false;
+    _escaped = false;
+    _pullOffset = Offset.zero;
+    _pullStrength = 0.0;
+    super.deactivate();
+  }
+
+  @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _pressCtrl.dispose();
@@ -832,8 +926,15 @@ class _LiquidGlassToggleState extends State<LiquidGlassToggle>
     }
   }
 
+  @override
+  void didChangeMetrics() {
+    if (_activePointer != null) {
+      _cancelAndSettle();
+    }
+  }
+
   void _onPointerDown(PointerDownEvent event) {
-    if (_activePointer != null) return;
+    if (!mounted || _activePointer != null) return;
     _posCtrl.stop();
     setState(() {
       _activePointer = event.pointer;
@@ -850,7 +951,7 @@ class _LiquidGlassToggleState extends State<LiquidGlassToggle>
   }
 
   void _onPointerMove(PointerMoveEvent event) {
-    if (event.pointer != _activePointer) return;
+    if (!mounted || event.pointer != _activePointer) return;
     final dx = event.localPosition.dx - _downLocal.dx;
     final dy = event.localPosition.dy - _downLocal.dy;
 
@@ -907,7 +1008,7 @@ class _LiquidGlassToggleState extends State<LiquidGlassToggle>
   }
 
   void _onPointerUp(PointerUpEvent event) {
-    if (event.pointer != _activePointer) return;
+    if (!mounted || event.pointer != _activePointer) return;
     final didEscape = _escaped;
     final dragged = _hasMoved;
     final currentP = _dragProgress;
@@ -940,11 +1041,29 @@ class _LiquidGlassToggleState extends State<LiquidGlassToggle>
   }
 
   void _onPointerCancel(PointerCancelEvent event) {
-    if (event.pointer != _activePointer) return;
+    if (!mounted || event.pointer != _activePointer) return;
     _cancelAndSettle();
   }
 
   void _cancelAndSettle() {
+    if (!mounted) {
+      _activePointer = null;
+      _isDragging = false;
+      _hasMoved = false;
+      _escaped = false;
+      _pullOffset = Offset.zero;
+      _pullStrength = 0.0;
+      return;
+    }
+    if (!mounted) {
+      _activePointer = null;
+      _isDragging = false;
+      _hasMoved = false;
+      _escaped = false;
+      _pullOffset = Offset.zero;
+      _pullStrength = 0.0;
+      return;
+    }
     final target = widget.value ? 1.0 : 0.0;
     final currentP = _posCtrl.value;
     setState(() {

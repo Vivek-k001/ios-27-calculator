@@ -1,16 +1,18 @@
-# calculator_flutter
+# iOS 27 Liquid Glass Calculator
 
-A new Flutter project.
+A Flutter calculator app built around the iOS 26/27 Liquid Glass look, with Dark Mode and White Mode.
 
-## Getting Started
+![iOS 27 Liquid Glass Calculator](screenshots/showcase.png)
 
-This project is a starting point for a Flutter application.
+## Download APK
 
-A few resources to get you started if this is your first Flutter project:
+Grab the latest Android APK from the [Releases page](https://github.com/Vivek-k001/ios-27-calculator/releases).
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+## What's Inside
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- **Basic & Scientific Modes** — full expression evaluation, trig (Deg/Rad), logs, roots, powers, factorials, and memory keys
+- **Unit Converter** — Length, Weight, Temperature, Volume, Area, and Speed
+- **History Sheet** — frosted bottom sheet grouped by date with tap-to-reuse and delete
+- **Dark Mode & White Mode** — OLED black or light crystal surfaces with diagonal specular rims
+- **Display 2** — optional rounded glass display frame in Settings
+- **Interactive Jelly Buttons & Glass Switches** — stretch on pull, cancel cleanly on drag-off, and refractive Liquid Glass toggles

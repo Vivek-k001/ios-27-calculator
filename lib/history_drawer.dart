@@ -242,24 +242,26 @@ class _HistorySheetState extends State<HistorySheet>
   Widget _buildBody(CalcThemeColors theme) {
     if (widget.history.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.history_rounded,
-              color: theme.textMuted,
-              size: 46,
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'No History',
-              style: sfPro(
-                size: 16,
-                weight: FontWeight.w500,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.history_rounded,
                 color: theme.textMuted,
+                size: 46,
               ),
-            ),
-          ],
+              const SizedBox(height: 10),
+              Text(
+                'No History',
+                style: sfPro(
+                  size: 16,
+                  weight: FontWeight.w500,
+                  color: theme.textMuted,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }

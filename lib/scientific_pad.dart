@@ -46,6 +46,9 @@ class ScientificPad extends StatelessWidget {
     final theme = CalcTheme.of(context);
     return LayoutBuilder(
       builder: (ctx, cst) {
+        if (cst.maxWidth <= 0 || cst.maxHeight <= 0) {
+          return const SizedBox.shrink();
+        }
         final isLandscape =
             MediaQuery.orientationOf(ctx) == Orientation.landscape;
         if (isLandscape) {
@@ -59,11 +62,13 @@ class ScientificPad extends StatelessWidget {
   Widget _buildPortrait(BoxConstraints cst, CalcThemeColors theme) {
     final w = cst.maxWidth;
     var gapSciX = (w * 0.025).clamp(7.0, 12.0);
+    if (gapSciX * 5 > w * 0.35) gapSciX = (w * 0.35) / 5;
     var gapSciY = gapSciX * 1.15;
-    var sciSize = (w - gapSciX * 5) / 6;
+    var sciSize = math.max(1.0, (w - gapSciX * 5) / 6);
 
     var gapBasicX = (w * 0.029).clamp(8.0, 14.0);
-    var basicW = (w - gapBasicX * 3) / 4;
+    if (gapBasicX * 3 > w * 0.35) gapBasicX = (w * 0.35) / 3;
+    var basicW = math.max(1.0, (w - gapBasicX * 3) / 4);
     var basicH = basicW * 0.72;
     var gapBasicY = (gapBasicX * 0.54).clamp(5.0, 8.0);
     var gapMid = gapSciX * 0.85;
@@ -75,13 +80,13 @@ class ScientificPad extends StatelessWidget {
         ((_basicRows.length - 1) * gapBasicY);
 
     if (cst.maxHeight.isFinite && naturalH > cst.maxHeight && naturalH > 0) {
-      final scale = cst.maxHeight / naturalH;
-      sciSize *= scale;
+      final scale = (cst.maxHeight / naturalH).clamp(0.05, 1.0);
+      sciSize = math.max(1.0, sciSize * scale);
       gapSciX *= scale;
       gapSciY *= scale;
       gapMid *= scale;
-      basicW *= scale;
-      basicH *= scale;
+      basicW = math.max(1.0, basicW * scale);
+      basicH = math.max(1.0, basicH * scale);
       gapBasicX *= scale;
       gapBasicY *= scale;
     }
@@ -119,14 +124,26 @@ class ScientificPad extends StatelessWidget {
   }
 
   Widget _buildLandscape(BoxConstraints cst, CalcThemeColors theme) {
-    const gapX = 7.0;
-    const gapY = 7.0;
     const totalCols = 10;
     const totalRows = 5;
-    final cellW = (cst.maxWidth - gapX * (totalCols - 1)) / totalCols;
-    final cellH = math.min(
-      (cst.maxHeight - gapY * (totalRows - 1)) / totalRows,
-      cellW,
+    var gapX = 7.0;
+    var gapY = 7.0;
+    if (gapX * (totalCols - 1) > cst.maxWidth * 0.35) {
+      gapX = (cst.maxWidth * 0.35) / (totalCols - 1);
+    }
+    if (gapY * (totalRows - 1) > cst.maxHeight * 0.35) {
+      gapY = (cst.maxHeight * 0.35) / (totalRows - 1);
+    }
+    final cellW = math.max(
+      1.0,
+      (cst.maxWidth - gapX * (totalCols - 1)) / totalCols,
+    );
+    final cellH = math.max(
+      1.0,
+      math.min(
+        (cst.maxHeight - gapY * (totalRows - 1)) / totalRows,
+        cellW,
+      ),
     );
 
     return Column(
@@ -138,15 +155,15 @@ class ScientificPad extends StatelessWidget {
             children: [
               for (int c = 0; c < _sciRows[r].length; c++) ...[
                 _buildSciBtn(_sciRows[r][c], cellW, cellH, theme),
-                const SizedBox(width: gapX),
+                SizedBox(width: gapX),
               ],
               for (int c = 0; c < _basicRows[r].length; c++) ...[
                 _buildBasicBtn(_basicRows[r][c], cellW, cellH, theme),
-                if (c < _basicRows[r].length - 1) const SizedBox(width: gapX),
+                if (c < _basicRows[r].length - 1) SizedBox(width: gapX),
               ],
             ],
           ),
-          if (r < totalRows - 1) const SizedBox(height: gapY),
+          if (r < totalRows - 1) SizedBox(height: gapY),
         ],
       ],
     );

@@ -32,18 +32,31 @@ class BasicPad extends StatelessWidget {
     final theme = CalcTheme.of(context);
     return LayoutBuilder(
       builder: (ctx, cst) {
+        if (cst.maxWidth <= 0 || cst.maxHeight <= 0) {
+          return const SizedBox.shrink();
+        }
         final isLandscape =
             MediaQuery.orientationOf(ctx) == Orientation.landscape;
-        final gapX = isLandscape
+        var gapX = isLandscape
             ? 10.0
             : (cst.maxWidth * 0.032).clamp(10.0, 15.0);
-        final gapY = isLandscape
+        var gapY = isLandscape
             ? 10.0
             : (cst.maxWidth * 0.026).clamp(9.0, 13.0);
 
-        final btnSize = math.min(
-          (cst.maxWidth - gapX * 3) / 4,
-          (cst.maxHeight - gapY * (_rows.length - 1)) / _rows.length,
+        if (gapX * 3 > cst.maxWidth * 0.3) {
+          gapX = (cst.maxWidth * 0.3) / 3;
+        }
+        if (gapY * (_rows.length - 1) > cst.maxHeight * 0.3) {
+          gapY = (cst.maxHeight * 0.3) / (_rows.length - 1);
+        }
+
+        final btnSize = math.max(
+          1.0,
+          math.min(
+            (cst.maxWidth - gapX * 3) / 4,
+            (cst.maxHeight - gapY * (_rows.length - 1)) / _rows.length,
+          ),
         );
 
         return Column(
