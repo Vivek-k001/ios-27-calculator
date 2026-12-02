@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'evaluator.dart';
 import 'jelly_button.dart';
 import 'theme.dart';
 
@@ -22,18 +23,18 @@ class _ConverterScreenState extends State<ConverterScreen> {
   static const _categories = {
     'Length': {
       'Meters': 1.0,
-      'Feet': 3.28084,
-      'Inches': 39.3701,
+      'Feet': 1.0 / 0.3048,
+      'Inches': 1.0 / 0.0254,
       'Kilometers': 0.001,
-      'Miles': 0.000621371,
+      'Miles': 1.0 / 1609.344,
       'Centimeters': 100.0,
-      'Yards': 1.09361,
+      'Yards': 1.0 / 0.9144,
     },
     'Weight': {
       'Kilograms': 1.0,
-      'Pounds': 2.20462,
+      'Pounds': 1.0 / 0.45359237,
       'Grams': 1000.0,
-      'Ounces': 35.274,
+      'Ounces': 16.0 / 0.45359237,
       'Tons': 0.001,
     },
     'Temperature': {
@@ -44,20 +45,20 @@ class _ConverterScreenState extends State<ConverterScreen> {
     'Volume': {
       'Liters': 1.0,
       'Milliliters': 1000.0,
-      'Gallons (US)': 0.264172,
-      'Cups': 4.22675,
-      'Fluid oz': 33.814,
+      'Gallons (US)': 1.0 / 3.785411784,
+      'Cups': 16.0 / 3.785411784,
+      'Fluid oz': 128.0 / 3.785411784,
     },
     'Speed': {
       'km/h': 1.0,
-      'm/s': 0.277778,
-      'mph': 0.621371,
-      'knots': 0.539957,
+      'm/s': 1.0 / 3.6,
+      'mph': 1.0 / 1.609344,
+      'knots': 1.0 / 1.852,
     },
     'Area': {
       'sq. meters': 1.0,
-      'sq. feet': 10.7639,
-      'acres': 0.000247105,
+      'sq. feet': 1.0 / (0.3048 * 0.3048),
+      'acres': 1.0 / 4046.8564224,
       'hectares': 0.0001,
     },
     'Time': {
@@ -87,13 +88,7 @@ class _ConverterScreenState extends State<ConverterScreen> {
       final baseVal = val / (rates[_fromUnit] ?? 1);
       result = baseVal * (rates[_toUnit] ?? 1);
     }
-    setState(() {
-      _result = result % 1 == 0
-          ? result.toInt().toString()
-          : result
-              .toStringAsFixed(6)
-              .replaceFirst(RegExp(r'\.?0+$'), '');
-    });
+    _result = Evaluator.formatNumber(result);
   }
 
   double _convertTemp(double val, String from, String to) {
@@ -122,7 +117,7 @@ class _ConverterScreenState extends State<ConverterScreen> {
     setState(() {
       if (d == 'C') {
         _input = '0';
-        _result = '0';
+        _convert();
         return;
       }
       if (d == 'backspace') {
@@ -193,7 +188,7 @@ class _ConverterScreenState extends State<ConverterScreen> {
                     _fromUnit = units[0];
                     _toUnit = units.length > 1 ? units[1] : units[0];
                     _input = '0';
-                    _result = '0';
+                    _convert();
                   });
                 },
                 child: CustomPaint(

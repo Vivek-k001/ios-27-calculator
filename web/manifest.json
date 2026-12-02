@@ -1,6 +1,6 @@
 {
-    "name": "calculator_flutter",
-    "short_name": "calculator_flutter",
+    "name": "Calculator",
+    "short_name": "Calculator",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

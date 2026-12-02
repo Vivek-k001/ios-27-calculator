@@ -319,113 +319,118 @@ class _CalcButtonState extends State<CalcButton>
         ? (isLight ? 0.24 : 0.22)
         : (isLight ? (activeGlow ? 0.34 : 0.26) : (isSciDark ? 0.16 : 0.18));
 
-    return Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: _onPointerDown,
-      onPointerMove: _onPointerMove,
-      onPointerUp: _onPointerUp,
-      onPointerCancel: _onPointerCancel,
-      child: AnimatedBuilder(
-        animation: Listenable.merge([_inflateAnim, _snapCtrl]),
-        builder: (_, child) {
-          final isEngaged = _isPressed && !_outsideCancel;
-          final offset =
-              isEngaged ? _pullOffset : _snapStartOffset * _snapCtrl.value;
-          final ratio = isEngaged
-              ? _pullRatio
-              : (_snapStartRatio * _snapCtrl.value).abs().clamp(0.0, 1.0);
-          final angle = isEngaged ? _pullAngle : _snapStartAngle;
+    return RepaintBoundary(
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: _onPointerDown,
+        onPointerMove: _onPointerMove,
+        onPointerUp: _onPointerUp,
+        onPointerCancel: _onPointerCancel,
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_inflateAnim, _snapCtrl]),
+          builder: (_, child) {
+            final isEngaged = _isPressed && !_outsideCancel;
+            final offset =
+                isEngaged ? _pullOffset : _snapStartOffset * _snapCtrl.value;
+            final ratio = isEngaged
+                ? _pullRatio
+                : (_snapStartRatio * _snapCtrl.value).abs().clamp(0.0, 1.0);
+            final angle = isEngaged ? _pullAngle : _snapStartAngle;
 
-          final inflate = reduceMotion
-              ? 1.0
-              : (1.0 + _inflateAnim.value * 0.035 + ratio * 0.045);
-          final stretchAlong =
-              reduceMotion ? 1.0 : inflate * (1.0 + ratio * 0.14);
-          final squeezePerp =
-              reduceMotion ? 1.0 : inflate * (1.0 - ratio * 0.045);
+            final inflate = reduceMotion
+                ? 1.0
+                : (1.0 + _inflateAnim.value * 0.035 + ratio * 0.045);
+            final stretchAlong =
+                reduceMotion ? 1.0 : inflate * (1.0 + ratio * 0.14);
+            final squeezePerp =
+                reduceMotion ? 1.0 : inflate * (1.0 - ratio * 0.045);
 
-          final matrix = Matrix4.identity();
-          if (!reduceMotion && offset != Offset.zero) {
-            matrix.translateByDouble(offset.dx, offset.dy, 0.0, 1.0);
-          }
-          if (!reduceMotion && ratio > 0.005) {
-            matrix.rotateZ(angle);
-            matrix.scaleByDouble(stretchAlong, squeezePerp, 1.0, 1.0);
-            matrix.rotateZ(-angle);
-          } else if (inflate != 1.0) {
-            matrix.scaleByDouble(inflate, inflate, 1.0, 1.0);
-          }
+            final matrix = Matrix4.identity();
+            if (!reduceMotion && offset != Offset.zero) {
+              matrix.translateByDouble(offset.dx, offset.dy, 0.0, 1.0);
+            }
+            if (!reduceMotion && ratio > 0.005) {
+              matrix.rotateZ(angle);
+              matrix.scaleByDouble(stretchAlong, squeezePerp, 1.0, 1.0);
+              matrix.rotateZ(-angle);
+            } else if (inflate != 1.0) {
+              matrix.scaleByDouble(inflate, inflate, 1.0, 1.0);
+            }
 
-          final shimmerStrength = isEngaged
-              ? ((isLight ? 0.28 : 0.15) + ratio * (isLight ? 0.72 : 0.85))
-              : (ratio * 0.85);
+            final shimmerStrength = isEngaged
+                ? ((isLight ? 0.28 : 0.15) + ratio * (isLight ? 0.72 : 0.85))
+                : (ratio * 0.85);
 
-          return Transform(
-            alignment: Alignment.center,
-            transform: matrix,
-            child: CustomPaint(
-              foregroundPainter: GlassRimPainter(
-                radius: radius,
-                strokeWidth: isLight && !isOp ? 1.15 : 1.05,
-                peakTopLeftAlpha: peakTL,
-                peakBottomRightAlpha: peakBR,
-                troughAlpha: trough,
-                innerGlowAlpha: glowAlpha,
-                pullAngle: angle,
-                pullStrength: shimmerStrength,
-                outerHairlineAlpha: isLight ? (isOp ? 0.07 : 0.11) : 0.0,
-                isLight: isLight,
+            return Transform(
+              alignment: Alignment.center,
+              transform: matrix,
+              child: CustomPaint(
+                foregroundPainter: GlassRimPainter(
+                  radius: radius,
+                  strokeWidth: isLight && !isOp ? 1.15 : 1.05,
+                  peakTopLeftAlpha: peakTL,
+                  peakBottomRightAlpha: peakBR,
+                  troughAlpha: trough,
+                  innerGlowAlpha: glowAlpha,
+                  pullAngle: angle,
+                  pullStrength: shimmerStrength,
+                  outerHairlineAlpha: isLight ? (isOp ? 0.07 : 0.11) : 0.0,
+                  isLight: isLight,
+                ),
+                child: child,
               ),
-              child: child,
-            ),
-          );
-        },
-        child: SizedBox(
-          width: w,
-          height: h,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 110),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: isLight
-                    ? [
-                        Color.alphaBlend(
-                          Colors.white.withValues(alpha: isOp ? 0.22 : 0.82),
-                          fillColor,
-                        ),
-                        fillColor,
-                        Color.alphaBlend(
-                          (isOp ? Colors.black : const Color(0xFF7E8BA3))
-                              .withValues(alpha: isOp ? 0.08 : 0.12),
-                          fillColor,
-                        ),
-                      ]
-                    : [
-                        Color.alphaBlend(
-                          Colors.white.withValues(alpha: isOp ? 0.06 : 0.035),
-                          fillColor,
-                        ),
-                        fillColor,
-                        Color.alphaBlend(
-                          Colors.black.withValues(alpha: 0.06),
-                          fillColor,
-                        ),
-                      ],
-              ),
-              borderRadius: BorderRadius.circular(radius),
-              boxShadow: glassDropShadow(
-                isLight: isLight,
-                tintColor: isOp ? widget.bgColor : null,
-              ),
-            ),
-            alignment: Alignment.center,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: math.min(4.0, w * 0.08)),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: _buildContent(h, contentColor),
+            );
+          },
+          child: RepaintBoundary(
+            child: SizedBox(
+              width: w,
+              height: h,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 110),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: isLight
+                        ? [
+                            Color.alphaBlend(
+                              Colors.white.withValues(alpha: isOp ? 0.22 : 0.82),
+                              fillColor,
+                            ),
+                            fillColor,
+                            Color.alphaBlend(
+                              (isOp ? Colors.black : const Color(0xFF7E8BA3))
+                                  .withValues(alpha: isOp ? 0.08 : 0.12),
+                              fillColor,
+                            ),
+                          ]
+                        : [
+                            Color.alphaBlend(
+                              Colors.white.withValues(alpha: isOp ? 0.06 : 0.035),
+                              fillColor,
+                            ),
+                            fillColor,
+                            Color.alphaBlend(
+                              Colors.black.withValues(alpha: 0.06),
+                              fillColor,
+                            ),
+                          ],
+                  ),
+                  borderRadius: BorderRadius.circular(radius),
+                  boxShadow: glassDropShadow(
+                    isLight: isLight,
+                    tintColor: isOp ? widget.bgColor : null,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Padding(
+                  padding:
+                      EdgeInsets.symmetric(horizontal: math.min(4.0, w * 0.08)),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: _buildContent(h, contentColor),
+                  ),
+                ),
               ),
             ),
           ),
@@ -707,103 +712,108 @@ class _TopIconButtonState extends State<TopIconButton>
           )
         : theme.topBtn;
 
-    return Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: _onPointerDown,
-      onPointerMove: _onPointerMove,
-      onPointerUp: _onPointerUp,
-      onPointerCancel: _onPointerCancel,
-      child: AnimatedBuilder(
-        animation: Listenable.merge([_inflateAnim, _snapCtrl]),
-        builder: (_, child) {
-          final isEngaged = _pressed && !_outsideCancel;
-          final offset =
-              isEngaged ? _pullOffset : _snapStartOffset * _snapCtrl.value;
-          final ratio = isEngaged
-              ? _pullRatio
-              : (_snapStartRatio * _snapCtrl.value).abs().clamp(0.0, 1.0);
-          final angle = isEngaged ? _pullAngle : _snapStartAngle;
-          final inflate = reduceMotion
-              ? 1.0
-              : (1.0 + _inflateAnim.value * 0.035 + ratio * 0.045);
-          final stretchAlong =
-              reduceMotion ? 1.0 : inflate * (1.0 + ratio * 0.14);
-          final squeezePerp =
-              reduceMotion ? 1.0 : inflate * (1.0 - ratio * 0.045);
+    return RepaintBoundary(
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: _onPointerDown,
+        onPointerMove: _onPointerMove,
+        onPointerUp: _onPointerUp,
+        onPointerCancel: _onPointerCancel,
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_inflateAnim, _snapCtrl]),
+          builder: (_, child) {
+            final isEngaged = _pressed && !_outsideCancel;
+            final offset =
+                isEngaged ? _pullOffset : _snapStartOffset * _snapCtrl.value;
+            final ratio = isEngaged
+                ? _pullRatio
+                : (_snapStartRatio * _snapCtrl.value).abs().clamp(0.0, 1.0);
+            final angle = isEngaged ? _pullAngle : _snapStartAngle;
+            final inflate = reduceMotion
+                ? 1.0
+                : (1.0 + _inflateAnim.value * 0.035 + ratio * 0.045);
+            final stretchAlong =
+                reduceMotion ? 1.0 : inflate * (1.0 + ratio * 0.14);
+            final squeezePerp =
+                reduceMotion ? 1.0 : inflate * (1.0 - ratio * 0.045);
 
-          final matrix = Matrix4.identity();
-          if (!reduceMotion && offset != Offset.zero) {
-            matrix.translateByDouble(offset.dx, offset.dy, 0.0, 1.0);
-          }
-          if (!reduceMotion && ratio > 0.005) {
-            matrix.rotateZ(angle);
-            matrix.scaleByDouble(stretchAlong, squeezePerp, 1.0, 1.0);
-            matrix.rotateZ(-angle);
-          } else if (inflate != 1.0) {
-            matrix.scaleByDouble(inflate, inflate, 1.0, 1.0);
-          }
+            final matrix = Matrix4.identity();
+            if (!reduceMotion && offset != Offset.zero) {
+              matrix.translateByDouble(offset.dx, offset.dy, 0.0, 1.0);
+            }
+            if (!reduceMotion && ratio > 0.005) {
+              matrix.rotateZ(angle);
+              matrix.scaleByDouble(stretchAlong, squeezePerp, 1.0, 1.0);
+              matrix.rotateZ(-angle);
+            } else if (inflate != 1.0) {
+              matrix.scaleByDouble(inflate, inflate, 1.0, 1.0);
+            }
 
-          return Transform(
-            alignment: Alignment.center,
-            transform: matrix,
-            child: CustomPaint(
-              foregroundPainter: GlassRimPainter(
-                radius: widget.size / 2,
-                strokeWidth: isLight ? 1.15 : 1.05,
-                peakTopLeftAlpha: isLight ? (isEngaged ? 1.0 : 0.96) : 0.60,
-                peakBottomRightAlpha: isLight ? (isEngaged ? 0.94 : 0.86) : 0.52,
-                troughAlpha: isLight ? 0.18 : 0.04,
-                innerGlowAlpha: isLight ? (isEngaged ? 0.34 : 0.26) : 0.20,
-                pullAngle: angle,
-                pullStrength: isEngaged
-                    ? ((isLight ? 0.28 : 0.15) + ratio * (isLight ? 0.72 : 0.85))
-                    : (ratio * 0.85),
-                outerHairlineAlpha: isLight ? 0.11 : 0.0,
-                isLight: isLight,
-              ),
-              child: child,
-            ),
-          );
-        },
-        child: SizedBox(
-          width: widget.size,
-          height: widget.size,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 110),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: isLight
-                    ? [
-                        Color.alphaBlend(
-                          Colors.white.withValues(alpha: 0.82),
-                          fillColor,
-                        ),
-                        fillColor,
-                        Color.alphaBlend(
-                          const Color(0xFF7E8BA3).withValues(alpha: 0.12),
-                          fillColor,
-                        ),
-                      ]
-                    : [
-                        Color.alphaBlend(
-                          Colors.white.withValues(alpha: 0.04),
-                          fillColor,
-                        ),
-                        fillColor,
-                      ],
-              ),
-              shape: BoxShape.circle,
-              boxShadow: glassDropShadow(isLight: isLight),
-            ),
-            alignment: Alignment.center,
-            child: widget.child ??
-                Icon(
-                  widget.icon,
-                  color: widget.iconColor ?? theme.textPrimary,
-                  size: widget.size * 0.48,
+            return Transform(
+              alignment: Alignment.center,
+              transform: matrix,
+              child: CustomPaint(
+                foregroundPainter: GlassRimPainter(
+                  radius: widget.size / 2,
+                  strokeWidth: isLight ? 1.15 : 1.05,
+                  peakTopLeftAlpha: isLight ? (isEngaged ? 1.0 : 0.96) : 0.60,
+                  peakBottomRightAlpha:
+                      isLight ? (isEngaged ? 0.94 : 0.86) : 0.52,
+                  troughAlpha: isLight ? 0.18 : 0.04,
+                  innerGlowAlpha: isLight ? (isEngaged ? 0.34 : 0.26) : 0.20,
+                  pullAngle: angle,
+                  pullStrength: isEngaged
+                      ? ((isLight ? 0.28 : 0.15) + ratio * (isLight ? 0.72 : 0.85))
+                      : (ratio * 0.85),
+                  outerHairlineAlpha: isLight ? 0.11 : 0.0,
+                  isLight: isLight,
                 ),
+                child: child,
+              ),
+            );
+          },
+          child: RepaintBoundary(
+            child: SizedBox(
+              width: widget.size,
+              height: widget.size,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 110),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: isLight
+                        ? [
+                            Color.alphaBlend(
+                              Colors.white.withValues(alpha: 0.82),
+                              fillColor,
+                            ),
+                            fillColor,
+                            Color.alphaBlend(
+                              const Color(0xFF7E8BA3).withValues(alpha: 0.12),
+                              fillColor,
+                            ),
+                          ]
+                        : [
+                            Color.alphaBlend(
+                              Colors.white.withValues(alpha: 0.04),
+                              fillColor,
+                            ),
+                            fillColor,
+                          ],
+                  ),
+                  shape: BoxShape.circle,
+                  boxShadow: glassDropShadow(isLight: isLight),
+                ),
+                alignment: Alignment.center,
+                child: widget.child ??
+                    Icon(
+                      widget.icon,
+                      color: widget.iconColor ?? theme.textPrimary,
+                      size: widget.size * 0.48,
+                    ),
+              ),
+            ),
           ),
         ),
       ),
@@ -1091,124 +1101,126 @@ class _LiquidGlassToggleState extends State<LiquidGlassToggle>
             ? const Color(0xFF787880).withValues(alpha: 0.28)
             : const Color(0xFF787880).withValues(alpha: 0.38));
 
-    return Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: _onPointerDown,
-      onPointerMove: _onPointerMove,
-      onPointerUp: _onPointerUp,
-      onPointerCancel: _onPointerCancel,
-      child: AnimatedBuilder(
-        animation: Listenable.merge([_pressAnim, _posCtrl]),
-        builder: (_, _) {
-          final pressT = reduceMotion ? 0.0 : _pressAnim.value;
-          final rawProgress = _posCtrl.value;
-          final clampedP = rawProgress.clamp(0.0, 1.0);
+    return RepaintBoundary(
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: _onPointerDown,
+        onPointerMove: _onPointerMove,
+        onPointerUp: _onPointerUp,
+        onPointerCancel: _onPointerCancel,
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_pressAnim, _posCtrl]),
+          builder: (_, _) {
+            final pressT = reduceMotion ? 0.0 : _pressAnim.value;
+            final rawProgress = _posCtrl.value;
+            final clampedP = rawProgress.clamp(0.0, 1.0);
 
-          // Smooth track transition across midpoint when scrubbing
-          final trackT = _isDragging
-              ? ((clampedP - 0.35) / 0.30).clamp(0.0, 1.0)
-              : clampedP;
-          final trackColor = Color.lerp(offColor, widget.activeColor, trackT)!;
+            // Smooth track transition across midpoint when scrubbing
+            final trackT = _isDragging
+                ? ((clampedP - 0.35) / 0.30).clamp(0.0, 1.0)
+                : clampedP;
+            final trackColor = Color.lerp(offColor, widget.activeColor, trackT)!;
 
-          final thumbW = lerpDouble(_thumbRestW, _thumbActiveW, pressT)! +
-              (reduceMotion ? 0.0 : _pullStrength * 3.0);
-          final thumbH = lerpDouble(_thumbRestH, _thumbActiveH, pressT)!;
+            final thumbW = lerpDouble(_thumbRestW, _thumbActiveW, pressT)! +
+                (reduceMotion ? 0.0 : _pullStrength * 3.0);
+            final thumbH = lerpDouble(_thumbRestH, _thumbActiveH, pressT)!;
 
-          // Center X of thumb moves from (_pad + _thumbRestW/2) to (_trackW - _pad - _thumbRestW/2)
-          final minCenterX = _pad + _thumbRestW / 2;
-          final maxCenterX = _trackW - _pad - _thumbRestW / 2;
-          final baseCenterX = lerpDouble(minCenterX, maxCenterX, rawProgress)!;
-          final thumbLeft =
-              baseCenterX - (thumbW / 2) + (reduceMotion ? 0.0 : _pullOffset.dx);
-          final thumbTop =
-              (_trackH - thumbH) / 2 + (reduceMotion ? 0.0 : _pullOffset.dy);
+            // Center X of thumb moves from (_pad + _thumbRestW/2) to (_trackW - _pad - _thumbRestW/2)
+            final minCenterX = _pad + _thumbRestW / 2;
+            final maxCenterX = _trackW - _pad - _thumbRestW / 2;
+            final baseCenterX = lerpDouble(minCenterX, maxCenterX, rawProgress)!;
+            final thumbLeft =
+                baseCenterX - (thumbW / 2) + (reduceMotion ? 0.0 : _pullOffset.dx);
+            final thumbTop =
+                (_trackH - thumbH) / 2 + (reduceMotion ? 0.0 : _pullOffset.dy);
 
-          // Stage 2: solid white dissolves into clear refractive glass lens
-          final solidAlpha = (1.0 - pressT * 0.86).clamp(0.14, 1.0);
-          final lensTintAlpha = pressT * 0.22;
+            // Stage 2: solid white dissolves into clear refractive glass lens
+            final solidAlpha = (1.0 - pressT * 0.86).clamp(0.14, 1.0);
+            final lensTintAlpha = pressT * 0.22;
 
-          return SizedBox(
-            width: _trackW,
-            height: _trackH,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                // Track capsule
-                Positioned.fill(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: trackColor,
-                      borderRadius: BorderRadius.circular(_trackH / 2),
-                      border: isLight
-                          ? Border.all(
-                              color: Colors.black.withValues(alpha: 0.06),
-                              width: 0.6,
-                            )
-                          : null,
-                    ),
-                  ),
-                ),
-                // Liquid Glass / white pill thumb (unclipped above/below track)
-                Positioned(
-                  left: thumbLeft,
-                  top: thumbTop,
-                  width: thumbW,
-                  height: thumbH,
-                  child: CustomPaint(
-                    foregroundPainter: GlassRimPainter(
-                      radius: thumbH / 2,
-                      strokeWidth: 0.9 + pressT * 0.5,
-                      peakTopLeftAlpha: lerpDouble(0.45, 0.98, pressT)!,
-                      peakBottomRightAlpha: lerpDouble(0.32, 0.88, pressT)!,
-                      troughAlpha: lerpDouble(0.08, 0.18, pressT)!,
-                      innerGlowAlpha: lerpDouble(0.06, 0.34, pressT)!,
-                      pullAngle: _pullAngle,
-                      pullStrength: pressT * (0.4 + _pullStrength * 0.6),
-                      outerHairlineAlpha:
-                          pressT > 0.1 ? 0.14 * pressT : (isLight ? 0.09 : 0.06),
-                      isLight: isLight,
-                    ),
+            return SizedBox(
+              width: _trackW,
+              height: _trackH,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  // Track capsule
+                  Positioned.fill(
                     child: Container(
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(thumbH / 2),
-                        color: Colors.white.withValues(alpha: solidAlpha),
-                        gradient: pressT > 0.02
-                            ? RadialGradient(
-                                center: const Alignment(-0.25, -0.30),
-                                radius: 1.15,
-                                colors: [
-                                  Colors.white.withValues(
-                                      alpha: solidAlpha + 0.12 * pressT),
-                                  Color.lerp(
-                                    Colors.white.withValues(alpha: solidAlpha),
-                                    trackColor.withValues(
-                                        alpha: (solidAlpha + lensTintAlpha)
-                                            .clamp(0.0, 1.0)),
-                                    pressT * 0.72,
-                                  )!,
-                                  Color.alphaBlend(
-                                    trackColor.withValues(alpha: 0.25 * pressT),
-                                    Colors.white.withValues(alpha: solidAlpha),
-                                  ),
-                                ],
+                        color: trackColor,
+                        borderRadius: BorderRadius.circular(_trackH / 2),
+                        border: isLight
+                            ? Border.all(
+                                color: Colors.black.withValues(alpha: 0.06),
+                                width: 0.6,
                               )
                             : null,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(
-                                alpha: lerpDouble(0.20, 0.30, pressT)!),
-                            blurRadius: lerpDouble(5.0, 12.0, pressT)!,
-                            offset: Offset(0, lerpDouble(2.0, 4.5, pressT)!),
-                          ),
-                        ],
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          );
-        },
+                  // Liquid Glass / white pill thumb (unclipped above/below track)
+                  Positioned(
+                    left: thumbLeft,
+                    top: thumbTop,
+                    width: thumbW,
+                    height: thumbH,
+                    child: CustomPaint(
+                      foregroundPainter: GlassRimPainter(
+                        radius: thumbH / 2,
+                        strokeWidth: 0.9 + pressT * 0.5,
+                        peakTopLeftAlpha: lerpDouble(0.45, 0.98, pressT)!,
+                        peakBottomRightAlpha: lerpDouble(0.32, 0.88, pressT)!,
+                        troughAlpha: lerpDouble(0.08, 0.18, pressT)!,
+                        innerGlowAlpha: lerpDouble(0.06, 0.34, pressT)!,
+                        pullAngle: _pullAngle,
+                        pullStrength: pressT * (0.4 + _pullStrength * 0.6),
+                        outerHairlineAlpha:
+                            pressT > 0.1 ? 0.14 * pressT : (isLight ? 0.09 : 0.06),
+                        isLight: isLight,
+                      ),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(thumbH / 2),
+                          color: Colors.white.withValues(alpha: solidAlpha),
+                          gradient: pressT > 0.02
+                              ? RadialGradient(
+                                  center: const Alignment(-0.25, -0.30),
+                                  radius: 1.15,
+                                  colors: [
+                                    Colors.white.withValues(
+                                        alpha: solidAlpha + 0.12 * pressT),
+                                    Color.lerp(
+                                      Colors.white.withValues(alpha: solidAlpha),
+                                      trackColor.withValues(
+                                          alpha: (solidAlpha + lensTintAlpha)
+                                              .clamp(0.0, 1.0)),
+                                      pressT * 0.72,
+                                    )!,
+                                    Color.alphaBlend(
+                                      trackColor.withValues(alpha: 0.25 * pressT),
+                                      Colors.white.withValues(alpha: solidAlpha),
+                                    ),
+                                  ],
+                                )
+                              : null,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(
+                                  alpha: lerpDouble(0.20, 0.30, pressT)!),
+                              blurRadius: lerpDouble(5.0, 12.0, pressT)!,
+                              offset: Offset(0, lerpDouble(2.0, 4.5, pressT)!),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -1271,7 +1283,8 @@ class LiquidGlassSurface extends StatelessWidget {
     required this.child,
     required this.borderRadius,
     this.color,
-    this.blurSigma = 28,
+    this.blurSigma = 12,
+    this.enableBlur = true,
     this.rimWidth = 1.0,
     this.topRimAlpha,
     this.midRimAlpha,
@@ -1283,6 +1296,7 @@ class LiquidGlassSurface extends StatelessWidget {
   final double borderRadius;
   final Color? color;
   final double blurSigma;
+  final bool enableBlur;
   final double rimWidth;
   final double? topRimAlpha;
   final double? midRimAlpha;
@@ -1294,6 +1308,27 @@ class LiquidGlassSurface extends StatelessWidget {
     final theme = CalcTheme.of(context);
     final isLight = theme.isLight;
     final resolvedColor = color ?? theme.glassMenuBg;
+    final useBlur = enableBlur && blurSigma > 0 && resolvedColor.a < 0.995;
+
+    final innerContent = CustomPaint(
+      foregroundPainter: GlassRimPainter(
+        radius: borderRadius,
+        strokeWidth: isLight ? rimWidth + 0.15 : rimWidth,
+        peakTopLeftAlpha: topRimAlpha ?? (isLight ? 0.96 : 0.46),
+        peakBottomRightAlpha: botRimAlpha ?? (isLight ? 0.85 : 0.38),
+        troughAlpha: midRimAlpha ?? (isLight ? 0.18 : 0.06),
+        innerGlowAlpha: isLight ? 0.22 : 0.14,
+        outerHairlineAlpha: isLight ? 0.11 : 0.0,
+        isLight: isLight,
+      ),
+      child: ColoredBox(
+        color: resolvedColor,
+        child: Material(
+          type: MaterialType.transparency,
+          child: RepaintBoundary(child: child),
+        ),
+      ),
+    );
 
     return Container(
       decoration: boxShadow != null
@@ -1304,31 +1339,12 @@ class LiquidGlassSurface extends StatelessWidget {
           : null,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-          child: CustomPaint(
-            foregroundPainter: GlassRimPainter(
-              radius: borderRadius,
-              strokeWidth: isLight ? rimWidth + 0.15 : rimWidth,
-              peakTopLeftAlpha: topRimAlpha ?? (isLight ? 0.96 : 0.46),
-              peakBottomRightAlpha: botRimAlpha ?? (isLight ? 0.85 : 0.38),
-              troughAlpha: midRimAlpha ?? (isLight ? 0.18 : 0.06),
-              innerGlowAlpha: isLight ? 0.22 : 0.14,
-              outerHairlineAlpha: isLight ? 0.11 : 0.0,
-              isLight: isLight,
-            ),
-            child: Container(
-              decoration: BoxDecoration(
-                color: resolvedColor,
-                borderRadius: BorderRadius.circular(borderRadius),
-              ),
-              child: Material(
-                type: MaterialType.transparency,
-                child: child,
-              ),
-            ),
-          ),
-        ),
+        child: useBlur
+            ? BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+                child: innerContent,
+              )
+            : innerContent,
       ),
     );
   }
@@ -1413,26 +1429,28 @@ class GlassRimPainter extends CustomPainter {
     }
 
     if (innerGlowAlpha > 0) {
+      final softAlpha = innerGlowAlpha * 0.72;
       final glowColors = [
-        Colors.white.withValues(alpha: innerGlowAlpha * 0.40),
-        Colors.white.withValues(alpha: innerGlowAlpha),
-        Colors.white.withValues(alpha: innerGlowAlpha * 0.35),
+        Colors.white.withValues(alpha: softAlpha * 0.40),
+        Colors.white.withValues(alpha: softAlpha),
+        Colors.white.withValues(alpha: softAlpha * 0.35),
         Colors.white.withValues(alpha: 0.0),
-        Colors.white.withValues(alpha: innerGlowAlpha * 0.40),
-        Colors.white.withValues(alpha: (innerGlowAlpha * 1.1).clamp(0.0, 1.0)),
-        Colors.white.withValues(alpha: innerGlowAlpha * 0.35),
+        Colors.white.withValues(alpha: softAlpha * 0.40),
+        Colors.white.withValues(alpha: (softAlpha * 1.1).clamp(0.0, 1.0)),
+        Colors.white.withValues(alpha: softAlpha * 0.35),
         Colors.white.withValues(alpha: 0.0),
-        Colors.white.withValues(alpha: innerGlowAlpha * 0.40),
+        Colors.white.withValues(alpha: softAlpha * 0.40),
       ];
       final glowRect = rect.deflate(1.1);
       final glowRRect = RRect.fromRectAndRadius(
         glowRect,
         Radius.circular((radius - 1.1).clamp(0.0, radius)),
       );
+      // Avoid MaskFilter.blur here: multiple GPU offscreen blur passes on
+      // every glass control stall tile-based GPUs during animations.
       final glowPaint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = isLight ? 3.0 : 2.6
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.4)
+        ..strokeWidth = isLight ? 3.2 : 2.8
         ..shader = SweepGradient(
           colors: glowColors,
           stops: stops,

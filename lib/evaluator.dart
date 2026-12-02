@@ -87,7 +87,9 @@ class Evaluator {
         }
         if (m.start >= 2 &&
             expr[m.start - 2] == 'E' &&
-            (expr[m.start - 1] == '-' || expr[m.start - 1] == '+')) {
+            (expr[m.start - 1] == '-' ||
+                expr[m.start - 1] == '−' ||
+                expr[m.start - 1] == '+')) {
           return m.group(0)!;
         }
         final withCommas = _addCommas(intPart);
@@ -400,13 +402,21 @@ class _Parser {
       case 'cosh':
         return (math.exp(x) + math.exp(-x)) / 2.0;
       case 'tanh':
+        if (x > 20) return 1.0;
+        if (x < -20) return -1.0;
         final ep = math.exp(x);
         final em = math.exp(-x);
         return (ep - em) / (ep + em);
       case 'asinh':
-        return math.log(x + math.sqrt(x * x + 1));
+        if (x == 0) return 0.0;
+        final ax = x.abs();
+        final mag = ax > 1e150
+            ? math.log(2) + math.log(ax)
+            : math.log(ax + math.sqrt(ax * ax + 1));
+        return x < 0 ? -mag : mag;
       case 'acosh':
         if (x < 1) return double.nan;
+        if (x > 1e150) return math.log(2) + math.log(x);
         return math.log(x + math.sqrt(x * x - 1));
       case 'atanh':
         if (x <= -1 || x >= 1) return double.nan;

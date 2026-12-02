@@ -14,7 +14,7 @@ class SettingsSheet extends StatelessWidget {
     required this.onDisplay2Changed,
     required this.onThousandsChanged,
     required this.onDegChanged,
-    required this.onOpenMathsNotes,
+    required this.onOpenAboutUs,
     required this.onClearHistory,
   });
 
@@ -27,7 +27,7 @@ class SettingsSheet extends StatelessWidget {
   final ValueChanged<bool> onDisplay2Changed;
   final ValueChanged<bool> onThousandsChanged;
   final ValueChanged<bool> onDegChanged;
-  final VoidCallback onOpenMathsNotes;
+  final VoidCallback onOpenAboutUs;
   final VoidCallback onClearHistory;
 
   @override
@@ -41,7 +41,7 @@ class SettingsSheet extends StatelessWidget {
         child: LiquidGlassSurface(
           borderRadius: 32,
           color: theme.glassSheetBg,
-          blurSigma: 30,
+          blurSigma: 12,
           child: SafeArea(
             top: false,
             child: Padding(
@@ -63,29 +63,31 @@ class SettingsSheet extends StatelessWidget {
                       GestureDetector(
                         onTap: () => Navigator.pop(context),
                         behavior: HitTestBehavior.opaque,
-                        child: CustomPaint(
-                          foregroundPainter: GlassRimPainter(
-                            radius: 18,
-                            strokeWidth: theme.isLight ? 1.1 : 1.0,
-                            peakTopLeftAlpha: theme.isLight ? 0.96 : 0.56,
-                            peakBottomRightAlpha: theme.isLight ? 0.85 : 0.48,
-                            troughAlpha: theme.isLight ? 0.18 : 0.04,
-                            innerGlowAlpha: theme.isLight ? 0.22 : 0.16,
-                            outerHairlineAlpha: theme.isLight ? 0.11 : 0.0,
-                            isLight: theme.isLight,
-                          ),
-                          child: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: theme.glassControl,
-                              shape: BoxShape.circle,
-                              boxShadow: glassDropShadow(isLight: theme.isLight),
+                        child: RepaintBoundary(
+                          child: CustomPaint(
+                            foregroundPainter: GlassRimPainter(
+                              radius: 18,
+                              strokeWidth: theme.isLight ? 1.1 : 1.0,
+                              peakTopLeftAlpha: theme.isLight ? 0.96 : 0.56,
+                              peakBottomRightAlpha: theme.isLight ? 0.85 : 0.48,
+                              troughAlpha: theme.isLight ? 0.18 : 0.04,
+                              innerGlowAlpha: theme.isLight ? 0.22 : 0.16,
+                              outerHairlineAlpha: theme.isLight ? 0.11 : 0.0,
+                              isLight: theme.isLight,
                             ),
-                            child: Icon(
-                              Icons.close_rounded,
-                              color: theme.textPrimary,
-                              size: 19,
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: theme.glassControl,
+                                shape: BoxShape.circle,
+                                boxShadow: glassDropShadow(isLight: theme.isLight),
+                              ),
+                              child: Icon(
+                                Icons.close_rounded,
+                                color: theme.textPrimary,
+                                size: 19,
+                              ),
                             ),
                           ),
                         ),
@@ -94,109 +96,97 @@ class SettingsSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   Flexible(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                _SettingSwitchRow(
-                  icon: isLightMode
-                      ? Icons.light_mode_rounded
-                      : Icons.dark_mode_outlined,
-                  title: 'White Mode',
-                  value: isLightMode,
-                  onChanged: onLightModeChanged,
-                ),
-                _divider(theme),
-                _SettingSwitchRow(
-                  icon: Icons.crop_7_5_rounded,
-                  title: 'Display 2',
-                  value: isDisplay2,
-                  onChanged: onDisplay2Changed,
-                ),
-                _divider(theme),
-                _SettingSwitchRow(
-                  icon: Icons.pin_outlined,
-                  title: 'Thousands Separator',
-                  value: thousandsSeparator,
-                  onChanged: onThousandsChanged,
-                ),
-                _divider(theme),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.architecture_rounded,
-                        color: theme.textSecondary,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        'Angle Unit',
-                        style: sfPro(
-                          size: 16,
-                          weight: FontWeight.w500,
-                          color: theme.textPrimary,
+                    child: RepaintBoundary(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _SettingSwitchRow(
+                              icon: isLightMode
+                                  ? Icons.light_mode_rounded
+                                  : Icons.dark_mode_outlined,
+                              title: 'White Mode',
+                              value: isLightMode,
+                              onChanged: onLightModeChanged,
+                            ),
+                            _divider(theme),
+                            _SettingSwitchRow(
+                              icon: Icons.crop_7_5_rounded,
+                              title: 'Display 2',
+                              value: isDisplay2,
+                              onChanged: onDisplay2Changed,
+                            ),
+                            _divider(theme),
+                            _SettingSwitchRow(
+                              icon: Icons.pin_outlined,
+                              title: 'Thousands Separator',
+                              value: thousandsSeparator,
+                              onChanged: onThousandsChanged,
+                            ),
+                            _divider(theme),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.architecture_rounded,
+                                    color: theme.textSecondary,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Text(
+                                    'Angle Unit',
+                                    style: sfPro(
+                                      size: 16,
+                                      weight: FontWeight.w500,
+                                      color: theme.textPrimary,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  RepaintBoundary(
+                                    child: _AngleToggle(
+                                      isDeg: isDeg,
+                                      onChanged: onDegChanged,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            _divider(theme),
+                            _SettingActionRow(
+                              icon: Icons.info_outline_rounded,
+                              iconColor: theme.textSecondary,
+                              title: 'About Us',
+                              titleColor: theme.textPrimary,
+                              trailing: Icon(
+                                Icons.open_in_new_rounded,
+                                color: theme.textSecondary,
+                                size: 20,
+                              ),
+                              onTap: () {
+                                Navigator.pop(context);
+                                onOpenAboutUs();
+                              },
+                            ),
+                            _divider(theme),
+                            _SettingActionRow(
+                              icon: Icons.delete_outline_rounded,
+                              iconColor: historyCount > 0
+                                  ? const Color(0xFFFF453A)
+                                  : theme.textMuted,
+                              title: 'Clear History ($historyCount)',
+                              titleColor: historyCount > 0
+                                  ? const Color(0xFFFF453A)
+                                  : theme.textMuted,
+                              onTap: historyCount > 0
+                                  ? () {
+                                      onClearHistory();
+                                      Navigator.pop(context);
+                                    }
+                                  : null,
+                            ),
+                          ],
                         ),
-                      ),
-                      const Spacer(),
-                      _AngleToggle(isDeg: isDeg, onChanged: onDegChanged),
-                    ],
-                  ),
-                ),
-                _divider(theme),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    Icons.edit_note_rounded,
-                    color: theme.textSecondary,
-                    size: 22,
-                  ),
-                  title: Text(
-                    'Maths Notes',
-                    style: sfPro(
-                      size: 16,
-                      weight: FontWeight.w500,
-                      color: theme.textPrimary,
-                    ),
-                  ),
-                  trailing: Icon(
-                    Icons.chevron_right_rounded,
-                    color: theme.textSecondary,
-                  ),
-                  onTap: () {
-                    Navigator.pop(context);
-                    onOpenMathsNotes();
-                  },
-                ),
-                _divider(theme),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    Icons.delete_outline_rounded,
-                    color: historyCount > 0
-                        ? const Color(0xFFFF453A)
-                        : theme.textMuted,
-                    size: 22,
-                  ),
-                  title: Text(
-                    'Clear History ($historyCount)',
-                    style: sfPro(
-                      size: 16,
-                      weight: FontWeight.w500,
-                      color: historyCount > 0
-                          ? const Color(0xFFFF453A)
-                          : theme.textMuted,
-                    ),
-                  ),
-                  onTap: historyCount > 0
-                      ? () {
-                          onClearHistory();
-                          Navigator.pop(context);
-                        }
-                      : null,
-                ),
-                        ],
                       ),
                     ),
                   ),
@@ -213,6 +203,52 @@ class SettingsSheet extends StatelessWidget {
         color: theme.divider,
         height: 1,
       );
+}
+
+class _SettingActionRow extends StatelessWidget {
+  const _SettingActionRow({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.titleColor,
+    this.trailing,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final Color titleColor;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
+          children: [
+            Icon(icon, color: iconColor, size: 22),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: sfPro(
+                  size: 16,
+                  weight: FontWeight.w500,
+                  color: titleColor,
+                ),
+              ),
+            ),
+            if (trailing != null) trailing!,
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _SettingSwitchRow extends StatelessWidget {

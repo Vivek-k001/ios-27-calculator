@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,7 +8,6 @@ import 'converter_screen.dart';
 import 'evaluator.dart';
 import 'history_drawer.dart';
 import 'jelly_button.dart';
-import 'maths_notes_screen.dart';
 import 'mode_menu.dart';
 import 'scientific_pad.dart';
 import 'settings_sheet.dart';
@@ -15,12 +15,14 @@ import 'theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.landscapeLeft,
-    DeviceOrientation.landscapeRight,
-  ]);
   runApp(const CalculatorApp());
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+  });
 }
 
 class CalculatorApp extends StatelessWidget {
@@ -55,6 +57,7 @@ class _CalculatorHomeState extends State<CalculatorHome> {
 
   String _mode = 'Basic';
   bool _modeMenuOpen = false;
+  bool _animateMenuClose = true;
   bool _historyOpen = false;
 
   bool _isDeg = true;
@@ -68,6 +71,116 @@ class _CalculatorHomeState extends State<CalculatorHome> {
 
   final List<HistoryEntry> _history = [];
   final math.Random _rng = math.Random();
+
+  static const _storageChannel = MethodChannel('com.vkr.calculator/storage');
+  static const int _maxPersistedHistory = 500;
+
+  bool _hasLoadedInitialState = false;
+  bool _pendingSaveAfterLoad = false;
+  bool _clearedHistoryBeforeLoad = false;
+  bool _touchedLightMode = false;
+  bool _touchedDisplay2 = false;
+  bool _touchedThousands = false;
+  bool _touchedDeg = false;
+  bool _touchedMemory = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadSavedState());
+  }
+
+  Future<void> _loadSavedState() async {
+    String? raw;
+    try {
+      raw = await _storageChannel.invokeMethod<String>('load');
+    } on PlatformException {
+      raw = null;
+    } on MissingPluginException {
+      raw = null;
+    }
+
+    if (!mounted) return;
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          final loadedEntries = <HistoryEntry>[];
+          final rawHistory = decoded['history'];
+          if (rawHistory is List) {
+            for (final item in rawHistory) {
+              final entry = HistoryEntry.fromJson(item);
+              if (entry != null) loadedEntries.add(entry);
+            }
+          }
+          setState(() {
+            if (loadedEntries.isNotEmpty && !_clearedHistoryBeforeLoad) {
+              _history.insertAll(0, loadedEntries);
+            }
+            if (!_touchedLightMode && decoded['isLightMode'] is bool) {
+              _isLightMode = decoded['isLightMode'] as bool;
+            }
+            if (!_touchedDisplay2 && decoded['isDisplay2'] is bool) {
+              _isDisplay2 = decoded['isDisplay2'] as bool;
+            }
+            if (!_touchedThousands && decoded['thousandsSeparator'] is bool) {
+              _thousandsSeparator = decoded['thousandsSeparator'] as bool;
+            }
+            if (!_touchedDeg && decoded['isDeg'] is bool) {
+              _isDeg = decoded['isDeg'] as bool;
+            }
+            if (!_touchedMemory &&
+                decoded['hasMemory'] == true &&
+                decoded['memory'] is num) {
+              final mem = (decoded['memory'] as num).toDouble();
+              if (mem.isFinite) {
+                _memory = mem;
+                _hasMemory = true;
+              }
+            }
+            _tryEval();
+          });
+        }
+      } catch (_) {
+        // Ignore malformed persisted data cleanly.
+      }
+    }
+
+    _hasLoadedInitialState = true;
+    if (_pendingSaveAfterLoad) {
+      _pendingSaveAfterLoad = false;
+      _saveState();
+    }
+  }
+
+  Future<void> _saveState() async {
+    if (!_hasLoadedInitialState) {
+      _pendingSaveAfterLoad = true;
+      return;
+    }
+    final start = _history.length > _maxPersistedHistory
+        ? _history.length - _maxPersistedHistory
+        : 0;
+    final payload = jsonEncode({
+      'v': 1,
+      'isLightMode': _isLightMode,
+      'isDisplay2': _isDisplay2,
+      'thousandsSeparator': _thousandsSeparator,
+      'isDeg': _isDeg,
+      'memory': _memory.isFinite ? _memory : 0.0,
+      'hasMemory': _hasMemory,
+      'history': [
+        for (var i = start; i < _history.length; i++) _history[i].toJson(),
+      ],
+    });
+    try {
+      await _storageChannel.invokeMethod<void>('save', {'state': payload});
+    } on PlatformException {
+      // Ignore transient platform write errors cleanly.
+    } on MissingPluginException {
+      // No platform channel registered in headless test environments.
+    }
+  }
 
   String get _clearLabel => _inputText.isEmpty ? 'AC' : 'C';
 
@@ -97,20 +210,26 @@ class _CalculatorHomeState extends State<CalculatorHome> {
             bottom: false,
             child: Stack(
               children: [
-                isLandscape
-                    ? _buildLandscapeLayout()
-                    : _buildPortraitLayout(),
+                RepaintBoundary(
+                  child: isLandscape
+                      ? _buildLandscapeLayout()
+                      : _buildPortraitLayout(),
+                ),
                 if (_modeMenuOpen)
                   Positioned.fill(
                     child: GestureDetector(
                       behavior: HitTestBehavior.translucent,
-                      onTap: () => setState(() => _modeMenuOpen = false),
+                      onTap: () => setState(() {
+                        _animateMenuClose = true;
+                        _modeMenuOpen = false;
+                      }),
                       child: const SizedBox.expand(),
                     ),
                   ),
                 ModeMenu(
                   visible: _modeMenuOpen,
                   selectedMode: _mode,
+                  animateHide: _animateMenuClose,
                   onSelected: _selectMode,
                 ),
                 HistorySheet(
@@ -129,8 +248,13 @@ class _CalculatorHomeState extends State<CalculatorHome> {
                   },
                   onDeleteEntry: (entry) {
                     setState(() => _history.remove(entry));
+                    _saveState();
                   },
-                  onClearAll: () => setState(() => _history.clear()),
+                  onClearAll: () {
+                    setState(() => _history.clear());
+                    _clearedHistoryBeforeLoad = true;
+                    _saveState();
+                  },
                 ),
               ],
             ),
@@ -140,19 +264,45 @@ class _CalculatorHomeState extends State<CalculatorHome> {
     );
   }
 
+  static const _linkChannel = MethodChannel('com.vkr.calculator/links');
+  static const _aboutUrl = 'https://vkr-softworks.web.app';
+
+  Future<void> _openAboutUs() async {
+    var opened = false;
+    try {
+      opened = await _linkChannel.invokeMethod<bool>(
+            'openUrl',
+            {'url': _aboutUrl},
+          ) ??
+          false;
+    } on PlatformException {
+      opened = false;
+    } on MissingPluginException {
+      opened = false;
+    }
+
+    if (!opened) {
+      await Clipboard.setData(const ClipboardData(text: _aboutUrl));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Website link copied: $_aboutUrl'),
+        ),
+      );
+    }
+  }
+
   Widget _buildPortraitLayout() {
-    if (_mode == 'Convert' || _mode == 'Maths Notes') {
+    if (_mode == 'Convert') {
       return Column(
         children: [
           _buildTopBar(),
-          Expanded(
+          const Expanded(
             child: SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                child: _mode == 'Convert'
-                    ? const ConverterScreen()
-                    : const MathsNotesScreen(),
+                padding: EdgeInsets.fromLTRB(16, 12, 16, 16),
+                child: ConverterScreen(),
               ),
             ),
           ),
@@ -175,7 +325,9 @@ class _CalculatorHomeState extends State<CalculatorHome> {
                 return Column(
                   children: [
                     Expanded(
-                      child: _buildDisplayArea(isSci: isSci),
+                      child: RepaintBoundary(
+                        child: _buildDisplayArea(isSci: isSci),
+                      ),
                     ),
                     Padding(
                       padding: EdgeInsets.fromLTRB(
@@ -186,20 +338,22 @@ class _CalculatorHomeState extends State<CalculatorHome> {
                       ),
                       child: ConstrainedBox(
                         constraints: BoxConstraints(maxHeight: maxPadH),
-                        child: isSci
-                            ? ScientificPad(
-                                clearLabel: _clearLabel,
-                                onKey: _handleKey,
-                                activeOp: null,
-                                isDeg: _isDeg,
-                                isSecond: _isSecond,
-                                hasMemory: _hasMemory,
-                              )
-                            : BasicPad(
-                                clearLabel: _clearLabel,
-                                onKey: _handleKey,
-                                activeOp: null,
-                              ),
+                        child: RepaintBoundary(
+                          child: isSci
+                              ? ScientificPad(
+                                  clearLabel: _clearLabel,
+                                  onKey: _handleKey,
+                                  activeOp: null,
+                                  isDeg: _isDeg,
+                                  isSecond: _isSecond,
+                                  hasMemory: _hasMemory,
+                                )
+                              : BasicPad(
+                                  clearLabel: _clearLabel,
+                                  onKey: _handleKey,
+                                  activeOp: null,
+                                ),
+                        ),
                       ),
                     ),
                   ],
@@ -213,18 +367,16 @@ class _CalculatorHomeState extends State<CalculatorHome> {
   }
 
   Widget _buildLandscapeLayout() {
-    if (_mode == 'Convert' || _mode == 'Maths Notes') {
+    if (_mode == 'Convert') {
       return Column(
         children: [
           _buildTopBar(),
-          Expanded(
+          const Expanded(
             child: SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: _mode == 'Convert'
-                    ? const ConverterScreen()
-                    : const MathsNotesScreen(),
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: ConverterScreen(),
               ),
             ),
           ),
@@ -242,7 +394,11 @@ class _CalculatorHomeState extends State<CalculatorHome> {
             child: Column(
               children: [
                 _buildTopBar(),
-                Expanded(child: _buildDisplayArea(isSci: isSci)),
+                Expanded(
+                  child: RepaintBoundary(
+                    child: _buildDisplayArea(isSci: isSci),
+                  ),
+                ),
                 const SizedBox(height: 8),
               ],
             ),
@@ -251,20 +407,22 @@ class _CalculatorHomeState extends State<CalculatorHome> {
             flex: isSci ? 7 : 6,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(0, 8, 16, 12),
-              child: isSci
-                  ? ScientificPad(
-                      clearLabel: _clearLabel,
-                      onKey: _handleKey,
-                      activeOp: null,
-                      isDeg: _isDeg,
-                      isSecond: _isSecond,
-                      hasMemory: _hasMemory,
-                    )
-                  : BasicPad(
-                      clearLabel: _clearLabel,
-                      onKey: _handleKey,
-                      activeOp: null,
-                    ),
+              child: RepaintBoundary(
+                child: isSci
+                    ? ScientificPad(
+                        clearLabel: _clearLabel,
+                        onKey: _handleKey,
+                        activeOp: null,
+                        isDeg: _isDeg,
+                        isSecond: _isSecond,
+                        hasMemory: _hasMemory,
+                      )
+                    : BasicPad(
+                        clearLabel: _clearLabel,
+                        onKey: _handleKey,
+                        activeOp: null,
+                      ),
+              ),
             ),
           ),
         ],
@@ -281,6 +439,7 @@ class _CalculatorHomeState extends State<CalculatorHome> {
         children: [
           TopIconButton(
             onTap: () => setState(() {
+              _animateMenuClose = true;
               _modeMenuOpen = false;
               _historyOpen = !_historyOpen;
             }),
@@ -288,6 +447,7 @@ class _CalculatorHomeState extends State<CalculatorHome> {
           ),
           TopIconButton(
             onTap: () => setState(() {
+              _animateMenuClose = true;
               _historyOpen = false;
               _modeMenuOpen = !_modeMenuOpen;
             }),
@@ -504,6 +664,7 @@ class _CalculatorHomeState extends State<CalculatorHome> {
                 time: DateTime.now(),
               ),
             );
+            _saveState();
           }
           _lastExpression = _inputText;
           _inputText = res;
@@ -517,11 +678,15 @@ class _CalculatorHomeState extends State<CalculatorHome> {
 
         case 'rad':
           _isDeg = !_isDeg;
+          _touchedDeg = true;
+          _saveState();
           break;
 
         case 'mc':
           _memory = 0;
           _hasMemory = false;
+          _touchedMemory = true;
+          _saveState();
           return;
 
         case 'm+':
@@ -530,6 +695,8 @@ class _CalculatorHomeState extends State<CalculatorHome> {
           if (currentVal != null) {
             _memory += (key == 'm+') ? currentVal : -currentVal;
             _hasMemory = true;
+            _touchedMemory = true;
+            _saveState();
           }
           return;
 
@@ -609,7 +776,7 @@ class _CalculatorHomeState extends State<CalculatorHome> {
           break;
 
         case 'fact':
-          if (_inputText.isNotEmpty && _inputText != 'Error') {
+          if (_endsWithValue(_inputText)) {
             _justEvaluated = false;
             _lastExpression = '';
             _inputText += '!';
@@ -617,9 +784,7 @@ class _CalculatorHomeState extends State<CalculatorHome> {
           break;
 
         case 'EE':
-          if (_inputText.isNotEmpty &&
-              _inputText != 'Error' &&
-              !_inputText.endsWith('E')) {
+          if (_endsWithValue(_inputText) && !_inputText.endsWith('E')) {
             _justEvaluated = false;
             _lastExpression = '';
             _inputText += 'E';
@@ -642,7 +807,7 @@ class _CalculatorHomeState extends State<CalculatorHome> {
           break;
 
         case '%':
-          if (_inputText.isNotEmpty && _inputText != 'Error') {
+          if (_endsWithValue(_inputText)) {
             _justEvaluated = false;
             _lastExpression = '';
             _inputText += '%';
@@ -695,6 +860,12 @@ class _CalculatorHomeState extends State<CalculatorHome> {
     return double.tryParse(res);
   }
 
+  bool _endsWithValue(String s) {
+    if (s.isEmpty || s == 'Error') return false;
+    final last = s[s.length - 1];
+    return RegExp(r'[0-9.)πe!%]').hasMatch(last);
+  }
+
   void _appendToken(String token) {
     _editingNegParen = false;
     if (_justEvaluated || _inputText == 'Error') {
@@ -704,7 +875,13 @@ class _CalculatorHomeState extends State<CalculatorHome> {
     } else if (_inputText == '0' && token != ')') {
       _inputText = token;
     } else {
-      _inputText += token;
+      final startsNumeric =
+          token.isNotEmpty && RegExp(r'[0-9.−-]').hasMatch(token[0]);
+      if (startsNumeric && _endsWithValue(_inputText)) {
+        _inputText += '×$token';
+      } else {
+        _inputText += token;
+      }
     }
   }
 
@@ -712,11 +889,12 @@ class _CalculatorHomeState extends State<CalculatorHome> {
     _editingNegParen = false;
     if (_inputText.isEmpty || _inputText == 'Error') {
       _inputText = '0$suffix';
-    } else {
-      _justEvaluated = false;
-      _lastExpression = '';
-      _inputText += suffix;
+      return;
     }
+    if (!_endsWithValue(_inputText)) return;
+    _justEvaluated = false;
+    _lastExpression = '';
+    _inputText += suffix;
   }
 
   void _appendBinaryOp(String op) {
@@ -732,6 +910,13 @@ class _CalculatorHomeState extends State<CalculatorHome> {
     if (_inputText.isEmpty) {
       _inputText = op == '−' ? '−' : '0$op';
       return;
+    }
+    for (final multi in const ['ʸ√', 'log_']) {
+      if (_inputText.endsWith(multi)) {
+        _inputText =
+            '${_inputText.substring(0, _inputText.length - multi.length)}$op';
+        return;
+      }
     }
     const singleCharOps = ['+', '−', '×', '÷', '^'];
     final last = _inputText[_inputText.length - 1];
@@ -782,13 +967,40 @@ class _CalculatorHomeState extends State<CalculatorHome> {
     }
     _justEvaluated = false;
     _lastExpression = '';
-    if (RegExp(r'^\([−-]?\d+(\.\d+)?\)$').hasMatch(_inputText)) {
-      _inputText = '1÷$_inputText';
-    } else if (RegExp(r'^[−-]?\d+(\.\d+)?$').hasMatch(_inputText)) {
+    if (RegExp(r'^\([−-]?\d+(?:\.\d+)?\)$').hasMatch(_inputText) ||
+        _inputText == 'π' ||
+        _inputText == 'e') {
       _inputText = '1÷($_inputText)';
-    } else {
-      _inputText += '1÷(';
+      return;
     }
+    if (RegExp(r'^[−-]?\d+(?:\.\d+)?$').hasMatch(_inputText)) {
+      _inputText = '1÷($_inputText)';
+      return;
+    }
+    if (!_endsWithValue(_inputText)) {
+      _inputText += '1÷(';
+      return;
+    }
+    final wrappedNeg =
+        RegExp(r'\([−-](\d+(?:\.\d+)?)\)$').firstMatch(_inputText);
+    if (wrappedNeg != null) {
+      _inputText =
+          '${_inputText.substring(0, wrappedNeg.start)}1÷(${wrappedNeg.group(0)})';
+      return;
+    }
+    final trailingNum = RegExp(r'(\d+(?:\.\d+)?)$').firstMatch(_inputText);
+    if (trailingNum != null) {
+      _inputText =
+          '${_inputText.substring(0, trailingNum.start)}1÷(${trailingNum.group(0)})';
+      return;
+    }
+    final last = _inputText[_inputText.length - 1];
+    if (last == 'π' || last == 'e') {
+      _inputText =
+          '${_inputText.substring(0, _inputText.length - 1)}1÷($last)';
+      return;
+    }
+    _inputText += '×1÷(';
   }
 
   String _toggleTrailingSign(String expr) {
@@ -800,17 +1012,23 @@ class _CalculatorHomeState extends State<CalculatorHome> {
       _editingNegParen = false;
       return expr.substring(0, expr.length - 2);
     }
-    final wrapped = RegExp(r'\([−-](\d+(?:\.\d+)?)\)$').firstMatch(expr);
+    final wrapped = RegExp(r'\([−-](\d+(?:\.\d*)?)\)$').firstMatch(expr);
     if (wrapped != null) {
       _editingNegParen = false;
       return '${expr.substring(0, wrapped.start)}${wrapped.group(1)}';
     }
-    final pureNeg = RegExp(r'^[−-](\d+(?:\.\d+)?)$').firstMatch(expr);
+    final unclosedWrapped =
+        RegExp(r'\([−-](\d+(?:\.\d*)?)$').firstMatch(expr);
+    if (unclosedWrapped != null) {
+      _editingNegParen = false;
+      return '${expr.substring(0, unclosedWrapped.start)}${unclosedWrapped.group(1)}';
+    }
+    final pureNeg = RegExp(r'^[−-](\d+(?:\.\d*)?)$').firstMatch(expr);
     if (pureNeg != null) {
       _editingNegParen = false;
       return pureNeg.group(1)!;
     }
-    final trailing = RegExp(r'(\d+(?:\.\d+)?)$').firstMatch(expr);
+    final trailing = RegExp(r'(\d+(?:\.\d*)?)$').firstMatch(expr);
     if (trailing != null) {
       final numStr = trailing.group(1)!;
       final prefix = expr.substring(0, trailing.start);
@@ -866,12 +1084,17 @@ class _CalculatorHomeState extends State<CalculatorHome> {
   }
 
   void _selectMode(String mode) {
-    setState(() => _modeMenuOpen = false);
     if (mode == 'Settings') {
+      setState(() {
+        _animateMenuClose = false;
+        _modeMenuOpen = false;
+      });
       _openSettingsSheet();
       return;
     }
     setState(() {
+      _animateMenuClose = true;
+      _modeMenuOpen = false;
       _mode = mode;
       _inputText = '';
       _liveResult = '';
@@ -886,6 +1109,10 @@ class _CalculatorHomeState extends State<CalculatorHome> {
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: 0.14),
       isScrollControlled: true,
+      sheetAnimationStyle: const AnimationStyle(
+        duration: Duration(milliseconds: 220),
+        reverseDuration: Duration(milliseconds: 180),
+      ),
       builder: (_) => StatefulBuilder(
         builder: (ctx, setModalState) => CalcTheme(
           colors: _themeColors,
@@ -896,34 +1123,37 @@ class _CalculatorHomeState extends State<CalculatorHome> {
             isDeg: _isDeg,
             historyCount: _history.length,
             onLightModeChanged: (v) {
+              _touchedLightMode = true;
               setState(() => _isLightMode = v);
               setModalState(() {});
+              _saveState();
             },
             onDisplay2Changed: (v) {
+              _touchedDisplay2 = true;
               setState(() => _isDisplay2 = v);
               setModalState(() {});
+              _saveState();
             },
             onThousandsChanged: (v) {
+              _touchedThousands = true;
               setState(() => _thousandsSeparator = v);
               setModalState(() {});
+              _saveState();
             },
             onDegChanged: (v) {
+              _touchedDeg = true;
               setState(() {
                 _isDeg = v;
                 _tryEval();
               });
               setModalState(() {});
+              _saveState();
             },
-            onOpenMathsNotes: () {
-              setState(() {
-                _mode = 'Maths Notes';
-                _inputText = '';
-                _liveResult = '';
-                _lastExpression = '';
-              });
-            },
+            onOpenAboutUs: _openAboutUs,
             onClearHistory: () {
               setState(() => _history.clear());
+              _clearedHistoryBeforeLoad = true;
+              _saveState();
             },
           ),
         ),

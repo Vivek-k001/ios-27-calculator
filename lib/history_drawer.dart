@@ -14,6 +14,25 @@ class HistoryEntry {
   final String expression;
   final String result;
   final DateTime time;
+
+  Map<String, dynamic> toJson() => {
+        'e': expression,
+        'r': result,
+        't': time.millisecondsSinceEpoch,
+      };
+
+  static HistoryEntry? fromJson(dynamic raw) {
+    if (raw is! Map) return null;
+    final expr = raw['e'];
+    final res = raw['r'];
+    final ms = raw['t'];
+    if (expr is! String || res is! String || ms is! num) return null;
+    return HistoryEntry(
+      expression: expr,
+      result: res,
+      time: DateTime.fromMillisecondsSinceEpoch(ms.toInt()),
+    );
+  }
 }
 
 class HistorySheet extends StatefulWidget {
@@ -45,18 +64,34 @@ class HistorySheet extends StatefulWidget {
 class _HistorySheetState extends State<HistorySheet>
     with SingleTickerProviderStateMixin {
   bool _editing = false;
+  bool _inTree = false;
   late final AnimationController _ctrl;
   late final Animation<double> _fade;
   late final Animation<Offset> _slide;
 
+  List<_HistoryListItem> _items = const [];
+  int _cachedLen = -1;
+  HistoryEntry? _cachedFirst;
+  HistoryEntry? _cachedLast;
+  bool? _cachedThousands;
+
   @override
   void initState() {
     super.initState();
+    _inTree = widget.visible;
     _ctrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 280),
+      duration: const Duration(milliseconds: 240),
+      reverseDuration: const Duration(milliseconds: 190),
       value: widget.visible ? 1.0 : 0.0,
-    );
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.dismissed &&
+            mounted &&
+            !widget.visible &&
+            _inTree) {
+          setState(() => _inTree = false);
+        }
+      });
     final curved = CurvedAnimation(
       parent: _ctrl,
       curve: Curves.easeOutCubic,
@@ -80,6 +115,7 @@ class _HistorySheetState extends State<HistorySheet>
     super.didUpdateWidget(oldWidget);
     if (widget.visible != oldWidget.visible) {
       if (widget.visible) {
+        _inTree = true;
         _ctrl.forward();
       } else {
         _ctrl.reverse();
@@ -91,8 +127,58 @@ class _HistorySheetState extends State<HistorySheet>
     }
   }
 
+  void _ensureGroupedItems() {
+    final len = widget.history.length;
+    final first = len > 0 ? widget.history.first : null;
+    final last = len > 0 ? widget.history.last : null;
+    if (len == _cachedLen &&
+        identical(first, _cachedFirst) &&
+        identical(last, _cachedLast) &&
+        widget.thousandsSeparator == _cachedThousands) {
+      return;
+    }
+    _cachedLen = len;
+    _cachedFirst = first;
+    _cachedLast = last;
+    _cachedThousands = widget.thousandsSeparator;
+
+    if (len == 0) {
+      _items = const [];
+      return;
+    }
+
+    final groups = _groupHistory(widget.history);
+    final flattened = <_HistoryListItem>[];
+    for (var i = 0; i < groups.length; i++) {
+      final g = groups[i];
+      flattened.add(_HistoryListItem.header(g.title, isFirst: i == 0));
+      for (final entry in g.entries) {
+        flattened.add(
+          _HistoryListItem.entry(
+            entry: entry,
+            exprText: Evaluator.formatDisplay(
+              entry.expression.replaceAll('-', '−'),
+              thousands: widget.thousandsSeparator,
+            ),
+            resText: Evaluator.formatDisplay(
+              entry.result.replaceAll('-', '−'),
+              thousands: widget.thousandsSeparator,
+            ),
+          ),
+        );
+      }
+    }
+    _items = flattened;
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!_inTree && !widget.visible) {
+      return const SizedBox.shrink();
+    }
+
+    _ensureGroupedItems();
+
     final theme = CalcTheme.of(context);
     final media = MediaQuery.of(context);
     final isLandscape = media.orientation == Orientation.landscape;
@@ -100,81 +186,78 @@ class _HistorySheetState extends State<HistorySheet>
         ? media.size.height * 0.78
         : media.size.height * 0.56;
 
-    return AnimatedBuilder(
-      animation: _ctrl,
-      builder: (ctx, _) {
-        if (_ctrl.isDismissed && !widget.visible) {
-          return const SizedBox.shrink();
+    // Static sheet content built outside animation ticks; SlideTransition &
+    // FadeTransition animate the layers without rebuilding widgets every frame.
+    final sheet = GestureDetector(
+      onVerticalDragEnd: (details) {
+        if ((details.primaryVelocity ?? 0) > 350) {
+          widget.onClose();
         }
-        return IgnorePointer(
-          ignoring: !widget.visible,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: FadeTransition(
-                  opacity: _fade,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: widget.onClose,
-                    child: Container(
-                      color: Colors.black.withValues(alpha: 0.14),
-                    ),
-                  ),
-                ),
+      },
+      child: SizedBox(
+        height: sheetHeight,
+        width: double.infinity,
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(36),
+          ),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 11, sigmaY: 11),
+            child: CustomPaint(
+              foregroundPainter: _TopSheetRimPainter(
+                radius: 36,
+                isLight: theme.isLight,
               ),
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: SlideTransition(
-                  position: _slide,
-                  child: GestureDetector(
-                    onVerticalDragEnd: (details) {
-                      if ((details.primaryVelocity ?? 0) > 350) {
-                        widget.onClose();
-                      }
-                    },
-                    child: SizedBox(
-                      height: sheetHeight,
-                      width: double.infinity,
-                      child: ClipRRect(
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(36),
-                        ),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
-                          child: CustomPaint(
-                            foregroundPainter: _TopSheetRimPainter(
-                              radius: 36,
-                              isLight: theme.isLight,
-                            ),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: theme.glassSheetBg,
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(36),
-                                ),
-                              ),
-                              child: SafeArea(
-                                top: false,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    _buildHeader(theme),
-                                    Expanded(child: _buildBody(theme)),
-                                  ],
-                                ),
-                              ),
-                            ),
+              child: ColoredBox(
+                color: theme.glassSheetBg,
+                child: RepaintBoundary(
+                  child: SafeArea(
+                    top: false,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildHeader(theme),
+                        Expanded(
+                          child: RepaintBoundary(
+                            child: _buildBody(theme),
                           ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ),
               ),
-            ],
+            ),
           ),
-        );
-      },
+        ),
+      ),
+    );
+
+    return IgnorePointer(
+      ignoring: !widget.visible,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: FadeTransition(
+              opacity: _fade,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onClose,
+                child: Container(
+                  color: Colors.black.withValues(alpha: 0.14),
+                ),
+              ),
+            ),
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: SlideTransition(
+              position: _slide,
+              child: sheet,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -266,42 +349,55 @@ class _HistorySheetState extends State<HistorySheet>
       );
     }
 
-    final groups = _groupHistory(widget.history);
-    return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 20),
-      itemCount: groups.length,
-      itemBuilder: (ctx, gIdx) {
-        final group = groups[gIdx];
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(20, gIdx == 0 ? 10 : 18, 20, 10),
-              child: Text(
-                group.title,
-                style: sfPro(
-                  size: 15,
-                  weight: FontWeight.w700,
-                  color: theme.textSecondary,
+    return Material(
+      type: MaterialType.transparency,
+      child: ListView.builder(
+        padding: const EdgeInsets.only(bottom: 20),
+        itemCount: _items.length,
+        itemBuilder: (ctx, idx) {
+          final item = _items[idx];
+          if (item.headerTitle != null) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    item.isFirst ? 10 : 18,
+                    20,
+                    10,
+                  ),
+                  child: Text(
+                    item.headerTitle!,
+                    style: sfPro(
+                      size: 15,
+                      weight: FontWeight.w700,
+                      color: theme.textSecondary,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            _hairlineDivider(theme),
-            for (final entry in group.entries) ...[
+                _hairlineDivider(theme),
+              ],
+            );
+          }
+          final entry = item.entry!;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               _HistoryRow(
-                entry: entry,
+                exprText: item.exprText!,
+                resText: item.resText!,
                 theme: theme,
                 editing: _editing,
-                thousandsSeparator: widget.thousandsSeparator,
                 enableFeedback: widget.hapticsEnabled,
                 onTap: () => widget.onEntryTap(entry),
                 onDelete: () => widget.onDeleteEntry(entry),
               ),
               _hairlineDivider(theme),
             ],
-          ],
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
@@ -357,87 +453,100 @@ class _HistoryGroup {
   final List<HistoryEntry> entries;
 }
 
+class _HistoryListItem {
+  const _HistoryListItem._({
+    this.headerTitle,
+    this.isFirst = false,
+    this.entry,
+    this.exprText,
+    this.resText,
+  });
+
+  const _HistoryListItem.header(String title, {required bool isFirst})
+      : this._(headerTitle: title, isFirst: isFirst);
+
+  const _HistoryListItem.entry({
+    required HistoryEntry entry,
+    required String exprText,
+    required String resText,
+  }) : this._(entry: entry, exprText: exprText, resText: resText);
+
+  final String? headerTitle;
+  final bool isFirst;
+  final HistoryEntry? entry;
+  final String? exprText;
+  final String? resText;
+}
+
 class _HistoryRow extends StatelessWidget {
   const _HistoryRow({
-    required this.entry,
+    required this.exprText,
+    required this.resText,
     required this.theme,
     required this.editing,
-    required this.thousandsSeparator,
     required this.enableFeedback,
     required this.onTap,
     required this.onDelete,
   });
 
-  final HistoryEntry entry;
+  final String exprText;
+  final String resText;
   final CalcThemeColors theme;
   final bool editing;
-  final bool thousandsSeparator;
   final bool enableFeedback;
   final VoidCallback onTap;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final exprText = Evaluator.formatDisplay(
-      entry.expression.replaceAll('-', '−'),
-      thousands: thousandsSeparator,
-    );
-    final resText = Evaluator.formatDisplay(
-      entry.result.replaceAll('-', '−'),
-      thousands: thousandsSeparator,
-    );
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: editing ? null : onTap,
-        enableFeedback: enableFeedback,
-        splashColor: theme.textPrimary.withValues(alpha: 0.05),
-        highlightColor: theme.textPrimary.withValues(alpha: 0.04),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      exprText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: sfPro(
-                        size: 14,
-                        weight: FontWeight.w500,
-                        color: theme.textSecondary,
-                      ),
+    return InkWell(
+      onTap: editing ? null : onTap,
+      enableFeedback: enableFeedback,
+      splashColor: theme.textPrimary.withValues(alpha: 0.05),
+      highlightColor: theme.textPrimary.withValues(alpha: 0.04),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    exprText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: sfPro(
+                      size: 14,
+                      weight: FontWeight.w500,
+                      color: theme.textSecondary,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      resText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: sfPro(
-                        size: 22,
-                        weight: FontWeight.w700,
-                        color: theme.textPrimary,
-                      ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    resText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: sfPro(
+                      size: 22,
+                      weight: FontWeight.w700,
+                      color: theme.textPrimary,
                     ),
-                  ],
+                  ),
+                ],
+              ),
+            ),
+            if (editing)
+              IconButton(
+                onPressed: onDelete,
+                enableFeedback: enableFeedback,
+                icon: const Icon(
+                  Icons.remove_circle_outline_rounded,
+                  color: Color(0xFFFF453A),
+                  size: 22,
                 ),
               ),
-              if (editing)
-                IconButton(
-                  onPressed: onDelete,
-                  enableFeedback: enableFeedback,
-                  icon: const Icon(
-                    Icons.remove_circle_outline_rounded,
-                    color: Color(0xFFFF453A),
-                    size: 22,
-                  ),
-                ),
-            ],
-          ),
+          ],
         ),
       ),
     );
