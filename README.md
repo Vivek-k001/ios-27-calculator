@@ -1,6 +1,6 @@
 # Calculator — Liquid Glass
 
-A clean, fast Flutter calculator with an iOS 26/27 Liquid Glass look, OLED Dark Mode, and White Mode (`com.vkr.calculator`).
+A clean, fast Flutter calculator with an iOS 26/27 Liquid Glass look, OLED Dark Mode, and White Mode .
 
 ![Calculator Liquid Glass Showcase](screenshots/showcase.png)
 
